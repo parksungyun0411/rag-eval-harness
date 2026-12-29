@@ -10,6 +10,7 @@ dense / 어휘 / RRF 하이브리드 / 리랭커 조합을 이름별 팩토리�
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -92,6 +93,12 @@ class MatrixConfig:
 
 def dense_path(index_dir: Path, alias: str) -> Path:
     return index_dir / f"dense__{alias}.npy"
+
+
+def corpus_fingerprint(model_name: str, docids: Sequence[str], texts: Sequence[str]) -> str:
+    """임베딩 파일이 지금 문서·모델로 만든 것인지 가리는 해시."""
+    payload = json.dumps([model_name, list(docids), list(texts)])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class RetrievalStack:
@@ -193,20 +200,37 @@ def build_indexes(
     tokenizer: Tokenizer | None = None,
     log: Callable[[str], None] = print,
 ) -> None:
-    """설정에 쓰인 dense 모델마다 임베딩을, 어휘 검색을 쓰면 BM25(또는 OpenSearch) 색인을 만든다."""
+    """설정에 쓰인 dense 모델마다 임베딩을, 어휘 검색을 쓰면 BM25(또는 OpenSearch) 색인을 만든다.
+
+    임베딩은 모델 이름·문서 id·본문의 해시(``dense__<별칭>.sha256``)가 지금과 같을 때만 다시 쓴다.
+    """
     if len(docids) != len(texts):
         raise ValueError("docids와 texts 길이가 다릅니다")
     out = Path(index_dir)
     out.mkdir(parents=True, exist_ok=True)
+    fingerprints = {
+        a: corpus_fingerprint(cfg.models[a], docids, texts) for a in cfg.dense_aliases()
+    }
+    # docids.json 을 바꾸기 전에 모두 지운다. 임베딩 도중 멈춰도 옛 벡터에 새 문서 id 가 붙지 않는다
+    for alias, fingerprint in fingerprints.items():
+        path = dense_path(out, alias)
+        stamp = path.with_suffix(".sha256")
+        if stamp.exists() and stamp.read_text(encoding="utf-8") == fingerprint:
+            continue
+        if path.exists():
+            log(f"[index] {alias}: 기존 색인이 지금 문서·모델의 것인지 확인되지 않아 다시 만듦")
+        stamp.unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
     (out / "docids.json").write_text(json.dumps(list(docids)), encoding="utf-8")
     make_embedder = embedder_factory or (lambda name: SentenceTransformerEmbedder(name, device))
-    for alias in cfg.dense_aliases():
+    for alias, fingerprint in fingerprints.items():
         path = dense_path(out, alias)
         if path.exists():
             log(f"[index] {alias}: 기존 색인 사용 ({path})")
             continue
         log(f"[index] {alias}: {len(texts)}건 임베딩 ({cfg.models[alias]})")
         DenseIndex(docids, make_embedder(cfg.models[alias]).encode(list(texts))).save(path)
+        path.with_suffix(".sha256").write_text(fingerprint, encoding="utf-8")
     if cfg.uses_lexical():
         if cfg.lexical_backend == "opensearch":
             from rag_eval.retrieval.opensearch import build_index

@@ -165,6 +165,62 @@ def test_stack_end_to_end(tmp_path):
     assert stack.build_named("bm25") is stack.lexical()
 
 
+def test_index_is_rebuilt_when_docs_or_model_change(tmp_path):
+    built = []
+
+    class CountingEmbedder(HashEmbedder):
+        def encode(self, texts, batch_size=32):
+            built.append(self.name)
+            return super().encode(texts, batch_size)
+
+    def index(docs, model="m1"):
+        cfg = MatrixConfig(configs=[{"name": "dense", "dense": "stub"}], models={"stub": model})
+        build_indexes(
+            cfg,
+            tmp_path,
+            list(docs),
+            list(docs.values()),
+            embedder_factory=CountingEmbedder,
+            log=lambda _: None,
+        )
+        return np.load(tmp_path / "dense__stub.npy")
+
+    first = index({"c1": "등본 발급", "c2": "세금 신고"})
+    assert np.array_equal(index({"c1": "등본 발급", "c2": "세금 신고"}), first)
+    assert built == ["m1"]  # 그대로면 다시 만들지 않는다
+
+    changed = {"c1": "등본 발급", "c3": "차량 이전"}
+    assert not np.array_equal(index(changed), first)  # 건수는 같고 문서가 다름
+    index({"c1": "등본 발급", "c3": "차량 말소"})  # id는 같고 본문이 다름
+    index(changed, model="m2")
+    assert built == ["m1", "m1", "m1", "m2"]
+
+    (tmp_path / "dense__stub.sha256").unlink()  # 해시 없이 남은 예전 색인
+    index(changed, model="m2")
+    assert built == ["m1", "m1", "m1", "m2", "m2"]
+
+
+def test_interrupted_rebuild_leaves_no_stale_vectors(tmp_path):
+    cfg = MatrixConfig(
+        configs=[{"name": "a", "dense": "a"}, {"name": "b", "dense": "b"}],
+        models={"a": "model-a", "b": "model-b"},
+    )
+
+    class Broken(HashEmbedder):
+        def encode(self, texts, batch_size=32):
+            raise RuntimeError("중단")
+
+    def index(docid, factory):
+        build_indexes(cfg, tmp_path, [docid], [docid], embedder_factory=factory, log=lambda _: None)
+
+    index("c1", HashEmbedder)
+    with pytest.raises(RuntimeError):
+        index("c2", Broken)
+    # 첫 모델에서 멈춰도 아직 다시 만들지 않은 두 번째 모델의 옛 벡터까지 남지 않는다
+    assert json.loads((tmp_path / "docids.json").read_text(encoding="utf-8")) == ["c2"]
+    assert not list(tmp_path.glob("dense__*"))
+
+
 def test_matrix_config_validation():
     with pytest.raises(ValueError, match="모델 별칭"):
         MatrixConfig.from_dict({"models": {}, "configs": [{"name": "x", "dense": "nope"}]})
