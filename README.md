@@ -191,6 +191,10 @@ rag-eval-harness/
 - 방법과 결론 모두 새롭지 않습니다. 평가 주제 수와 순위 안정성의 관계는 정보검색의 topic set size 연구에서 오래 다뤄진 주제이고, 차이가 몇 문항인 시스템을 300문항으로 가를 수 없다는 것도 표본 크기로 짐작할 수 있는 결론입니다.
 - 보조 실험은 실제 질의 쪽만 측정했습니다. 합성 질의 골든셋 생성, 두 골든셋의 비교, 답변 LLM 판정은 LLM 키가 없어 실제 데이터로 돌리지 않았습니다. 데모 화면은 로컬에서만 확인했고 배포하지 않았습니다.
 
+## AI 도구 사용
+
+이 저장소의 코드와 문서를 작성하고 고치는 데 AI 코딩 도구(Claude Code)를 썼습니다. 순위 안정성 수치는 `reports/rank_stability/`의 CSV에서 다시 확인할 수 있습니다.
+
 ## 라이선스
 
 코드는 [MIT](LICENSE) 라이선스를 따릅니다. `reports/rank_stability/correctness_matrix.csv`와 `web/data/results.json`의 정답 여부는 [allganize/RAG-Evaluation-Dataset-KO](https://huggingface.co/datasets/allganize/RAG-Evaluation-Dataset-KO)(MIT)에서 파생한 자료입니다.
