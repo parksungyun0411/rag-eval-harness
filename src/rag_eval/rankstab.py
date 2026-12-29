@@ -182,9 +182,11 @@ def flip_probability(
 
 
 def kendall_tau_b(full: np.ndarray, boot: np.ndarray) -> np.ndarray:
-    """full (S,) 과 boot (S, B) 각 열 사이 Kendall tau-b. 동점 보정 포함."""
+    """full (S,) 또는 (S, B) 과 boot (S, B) 각 열 사이 Kendall tau-b. 동점 보정 포함."""
     iu, ju = np.triu_indices(len(full), k=1)
-    a = np.sign(full[iu] - full[ju])[:, None]
+    a = np.sign(full[iu] - full[ju])
+    if a.ndim == 1:
+        a = a[:, None]
     b = np.sign(boot[iu] - boot[ju])
     num = (a * b).sum(axis=0)
     den = np.sqrt((a != 0).sum(axis=0) * (b != 0).sum(axis=0))

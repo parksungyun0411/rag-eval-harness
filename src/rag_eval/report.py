@@ -26,6 +26,10 @@ def _fmt(x: float, digits: int = 3) -> str:
     return f"{x:.{digits}f}"
 
 
+def _interval(bounds: Sequence[float]) -> str:
+    return f"[{_fmt(bounds[0])}, {_fmt(bounds[1])}]"
+
+
 def _table(header: Sequence[str], body: Sequence[Sequence[str]]) -> str:
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in body]
@@ -136,9 +140,14 @@ def render_golden_report(
     parts = [
         f"# 골든셋 비교: `{a}` 대 `{b}`",
         "",
-        f"생성: {_stamp()} · 설정 {len(comparison['configs'])}개 · gap = `{b}` − `{a}`",
+        f"생성: {_stamp()} · 설정 {len(comparison['configs'])}개 · gap = `{b}` − `{a}` · "
+        f"질의 복원추출 {comparison['n_boot']}회 · seed {comparison['seed']}",
         "",
         "## 순위 상관",
+        "",
+        "대괄호는 질의를 복원추출한 95% 백분위 구간. "
+        f"같은 출처 tau = `{a}` 에서 질의를 두 번 따로 뽑아 잰 두 순위의 tau(평균), "
+        "P(≤관측) = 그 tau 가 관측한 tau 이하인 비율",
         "",
     ]
     body = []
@@ -146,8 +155,12 @@ def render_golden_report(
         body.append(
             [
                 m,
-                _fmt(r["mean_gap"]),
-                f"{_fmt(r['kendall_tau'])} (p={_fmt(r['kendall_p'], 3)})",
+                f"{_fmt(r['mean_gap'])} {_interval(r['mean_gap_ci'])}",
+                f"{_fmt(r['kendall_tau'])} {_interval(r['kendall_tau_interval'])} "
+                f"(p={_fmt(r['kendall_p'], 3)})",
+                f"{_fmt(r['same_source_tau']['mean'])} "
+                f"{_interval(r['same_source_tau']['interval'])}",
+                _fmt(r["same_source_tau"]["p_le_observed"]),
                 f"{_fmt(r['spearman_rho'])} (p={_fmt(r['spearman_p'], 3)})",
                 f"`{r['best_config'][a]}`",
                 f"`{r['best_config'][b]}`",
@@ -159,6 +172,8 @@ def render_golden_report(
                 "지표",
                 "평균 gap",
                 "Kendall tau-b",
+                "같은 출처 tau",
+                "P(≤관측)",
                 "Spearman rho",
                 f"최고 설정({a})",
                 f"최고 설정({b})",
@@ -197,11 +212,11 @@ def render_golden_report(
         ax.set_ylabel(f"{plot_metric} ({b})")
         ax.grid(alpha=0.3)
         fig.tight_layout()
-        img = f"golden_scatter_{plot_metric.replace('@', '_at_')}.png"
+        img = f"golden_scatter_{a}_{b}_{plot_metric.replace('@', '_at_')}.png"
         fig.savefig(out / img, dpi=150)
         plt.close(fig)
         parts += [f"![{plot_metric} 산점도]({img})", ""]
-    path = out / "golden_compare.md"
+    path = out / f"golden_compare_{a}_{b}.md"
     path.write_text("\n".join(parts), encoding="utf-8")
     return path
 

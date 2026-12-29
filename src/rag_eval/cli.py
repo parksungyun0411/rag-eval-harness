@@ -9,7 +9,7 @@ rag-eval synth     --corpus corpus.jsonl --out data/golden/synthetic --n 100
 rag-eval compare   --per-query per_query.jsonl --a real --b synthetic --out results/golden.json
 rag-eval stability --per-query per_query.jsonl --golden real --out results/stability.json
 rag-eval judge     --answers answers.jsonl --out results/judgments.jsonl --n 50
-rag-eval report    [--per-query ...] [--golden ...] [--judgments ...] [--stability ...] --out reports/
+rag-eval report    --stability results/stability.json --golden results/golden.json
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def _cmd_compare(args: argparse.Namespace) -> None:
     from rag_eval.golden import compare_golden_sets
 
     rows = list(read_jsonl(args.per_query))
-    result = compare_golden_sets(rows, args.a, args.b)
+    result = compare_golden_sets(rows, args.a, args.b, n_boot=args.n_boot, seed=args.seed)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[compare] {args.a} 대 {args.b} → {args.out}")
@@ -110,8 +110,8 @@ def _cmd_report(args: argparse.Namespace) -> None:
         written.append(
             render_matrix_report(rows, args.out, baseline=args.baseline, config_order=order)
         )
-    if args.golden:
-        comparison = json.loads(Path(args.golden).read_text(encoding="utf-8"))
+    for path in args.golden or []:
+        comparison = json.loads(Path(path).read_text(encoding="utf-8"))
         written.append(render_golden_report(comparison, args.out))
     if args.judgments:
         written.append(
@@ -145,6 +145,8 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--per-query", required=True)
     c.add_argument("--a", default="real")
     c.add_argument("--b", default="synthetic")
+    c.add_argument("--n-boot", type=int, default=10_000)
+    c.add_argument("--seed", type=int, default=0)
     c.add_argument("--out", required=True)
     c.set_defaults(func=_cmd_compare)
 
@@ -182,7 +184,7 @@ def main(argv: list[str] | None = None) -> None:
 
     r = sub.add_parser("report", help="마크다운 표·그림 생성")
     r.add_argument("--per-query")
-    r.add_argument("--golden")
+    r.add_argument("--golden", action="append", help="compare 결과 JSON (여러 번 지정 가능)")
     r.add_argument("--judgments")
     r.add_argument("--stability", action="append", help="stability 결과 JSON (여러 번 지정 가능)")
     r.add_argument("--baseline")

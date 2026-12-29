@@ -105,10 +105,34 @@ def test_compare_golden_sets():
     assert m["spearman_rho"] == pytest.approx(0.5)
     assert m["mean_gap"] == pytest.approx((0.3 + 0.5 + 0.1) / 3)
     assert m["best_config"] == {"real": "c", "synthetic": "b"}
+    # 질의가 하나뿐이면 다시 뽑아도 같은 질의라 구간이 관측값과 같고, 같은 출처끼리의 tau 는 1이다
+    assert m["paired_queries"]
+    assert m["mean_gap_ci"] == pytest.approx([m["mean_gap"]] * 2)
+    assert m["kendall_tau_interval"] == pytest.approx([1 / 3] * 2)
+    assert m["same_source_tau"] == {"mean": 1.0, "interval": [1.0, 1.0], "p_le_observed": 0.0}
     with pytest.raises(ValueError):
         compare_golden_sets(
             _rows("real", {"a": 1}) + _rows("synthetic", {"a": 1}), "real", "synthetic"
         )
+
+
+def test_compare_same_source_tau_matches_closed_form():
+    # real: 질의 3건 중 2건은 a, 1건은 b 가 이긴다. synthetic: 3건 모두 b 가 이긴다 → 관측 tau = -1
+    def rows(golden_name, a_wins):
+        return [
+            {"golden": golden_name, "config": c, "qid": f"{golden_name}{i}", "latency_ms": 1.0}
+            | {"mrr": float(win if c == "a" else not win)}
+            for i, win in enumerate(a_wins)
+            for c in "ab"
+        ]
+
+    data = rows("real", [True, True, False]) + rows("synthetic", [False] * 3)
+    m = compare_golden_sets(data, "real", "synthetic", metrics=("mrr",))["metrics"]["mrr"]
+    assert m["kendall_tau"] == pytest.approx(-1.0) and not m["paired_queries"]
+    # 3건을 다시 뽑아 a 가 앞설 확률 p = (8 + 12) / 27. 두 표본의 순위가 엇갈릴 확률은 2p(1-p)
+    p = 20 / 27
+    assert m["same_source_tau"]["p_le_observed"] == pytest.approx(2 * p * (1 - p), abs=0.02)
+    assert m["same_source_tau"]["mean"] == pytest.approx(1 - 4 * p * (1 - p), abs=0.04)
 
 
 def test_reports(golden, tmp_path):
@@ -128,7 +152,7 @@ def test_reports(golden, tmp_path):
     comp = compare_golden_sets(rows2, "real", "synthetic", metrics=("hit@10",))
     g = render_golden_report(comp, tmp_path, plot_metric="hit@10")
     assert "Kendall" in g.read_text(encoding="utf-8")
-    assert (tmp_path / "golden_scatter_hit_at_10.png").exists()
+    assert (tmp_path / "golden_scatter_real_synthetic_hit_at_10.png").exists()
 
     agg = aggregate_judgments([{"groundedness": 5, "correctness": 3, "helpfulness": 4}])
     j = render_judge_report(agg, tmp_path)
@@ -190,4 +214,4 @@ def test_cli_compare_and_report(tmp_path):
     comp = json.loads((tmp_path / "golden.json").read_text(encoding="utf-8"))
     assert comp["metrics"]["hit@10"]["n_configs"] == 3
     cli_main(["report", "--golden", str(tmp_path / "golden.json"), "--out", str(tmp_path / "rep")])
-    assert (tmp_path / "rep" / "golden_compare.md").exists()
+    assert (tmp_path / "rep" / "golden_compare_real_synthetic.md").exists()
