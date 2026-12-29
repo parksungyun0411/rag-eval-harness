@@ -25,12 +25,14 @@
 `*_ox` 열만 0/1로 옮긴 파생 자료입니다. 질문·정답·각 시스템의 답변 전문이 든 원본 CSV(약 5.7MB)는
 저장소에 넣지 않고 `make collect` 가 고정 리비전에서 받아 SHA-256을 확인합니다.
 
-## 보조 실험: 실제 질의 대 합성 질의 골든셋 (측정 전)
+## 보조 실험: 실제 질의 대 합성 질의 골든셋 (실제 질의 쪽만 측정)
 
-측정 전입니다. `make golden-eval`이 `results/`에 원자료를 만들고, `make golden-report`가 그 원자료로 아래 파일을 생성합니다.
+`make golden-eval`이 `results/`에 원자료를 만들고, `make golden-report`가 있는 원자료만 아래 파일로 만듭니다.
+합성 질의와 답변 판정은 LLM 키가 없어 측정하지 않았고, 지금 있는 보고서는 `stability_real_ndcg_at_10.md` 하나입니다.
+입력과 명령은 [README의 평가 절](../README.md#평가)에 있습니다.
 
-| 파일 | 내용 | 원자료 |
-|---|---|---|
-| `stability_<골든셋>_<지표>.md`, `.png` | 검색 설정 순위의 질문 수별 일치율 | `results/stability.json` |
-| `golden_compare.md`, `golden_scatter_ndcg_at_10.png` | 골든셋 2종 설정별 점수·차이·순위 상관 | `results/golden.json` |
-| `judge.md` | 답변 표본 LLM 판정 항목별 평균·통과율·Wilson 구간 | `results/judgments.jsonl` |
+| 파일 | 내용 | 원자료 | 상태 |
+|---|---|---|---|
+| `stability_<골든셋>_<지표>.md`, `.png` | 검색 설정 순위의 질문 수별 일치율 | `results/stability.json` | 실제 질의·nDCG@10 측정(2026-12-29) |
+| `golden_compare.md`, `golden_scatter_ndcg_at_10.png` | 골든셋 2종 설정별 점수·차이·순위 상관 | `results/golden.json` | 측정하지 않음 |
+| `judge.md` | 답변 표본 LLM 판정 항목별 평균·통과율·Wilson 구간 | `results/judgments.jsonl` | 측정하지 않음 |
