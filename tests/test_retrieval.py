@@ -200,9 +200,9 @@ def test_index_is_rebuilt_when_docs_or_model_change(tmp_path):
     assert built == ["m1", "m1", "m1", "m2", "m2"]
 
 
-def test_interrupted_rebuild_leaves_no_stale_vectors(tmp_path):
+def test_interrupted_rebuild_leaves_no_stale_index(tmp_path):
     cfg = MatrixConfig(
-        configs=[{"name": "a", "dense": "a"}, {"name": "b", "dense": "b"}],
+        configs=[{"name": "a", "dense": "a", "lexical": True}, {"name": "b", "dense": "b"}],
         models={"a": "model-a", "b": "model-b"},
     )
 
@@ -211,14 +211,23 @@ def test_interrupted_rebuild_leaves_no_stale_vectors(tmp_path):
             raise RuntimeError("중단")
 
     def index(docid, factory):
-        build_indexes(cfg, tmp_path, [docid], [docid], embedder_factory=factory, log=lambda _: None)
+        build_indexes(
+            cfg,
+            tmp_path,
+            [docid],
+            [docid],
+            embedder_factory=factory,
+            tokenizer=whitespace_tokenizer,
+            log=lambda _: None,
+        )
 
     index("c1", HashEmbedder)
+    assert (tmp_path / "bm25.pkl").exists()
     with pytest.raises(RuntimeError):
         index("c2", Broken)
-    # 첫 모델에서 멈춰도 아직 다시 만들지 않은 두 번째 모델의 옛 벡터까지 남지 않는다
+    # 첫 모델에서 멈춰도 아직 다시 만들지 않은 두 번째 모델의 옛 벡터와 옛 BM25 까지 남지 않는다
     assert json.loads((tmp_path / "docids.json").read_text(encoding="utf-8")) == ["c2"]
-    assert not list(tmp_path.glob("dense__*"))
+    assert [p.name for p in tmp_path.iterdir()] == ["docids.json"]
 
 
 def test_matrix_config_validation():

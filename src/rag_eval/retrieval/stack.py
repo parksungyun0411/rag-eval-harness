@@ -211,7 +211,8 @@ def build_indexes(
     fingerprints = {
         a: corpus_fingerprint(cfg.models[a], docids, texts) for a in cfg.dense_aliases()
     }
-    # docids.json 을 바꾸기 전에 모두 지운다. 임베딩 도중 멈춰도 옛 벡터에 새 문서 id 가 붙지 않는다
+    # docids.json 을 바꾸기 전에 모두 지운다. 임베딩 도중 멈춰도 옛 벡터에 새 문서 id 가 붙지 않고,
+    # 매번 다시 만드는 BM25 도 옛 문서로 만든 색인이 남지 않는다
     for alias, fingerprint in fingerprints.items():
         path = dense_path(out, alias)
         stamp = path.with_suffix(".sha256")
@@ -221,6 +222,7 @@ def build_indexes(
             log(f"[index] {alias}: 기존 색인이 지금 문서·모델의 것인지 확인되지 않아 다시 만듦")
         stamp.unlink(missing_ok=True)
         path.unlink(missing_ok=True)
+    (out / "bm25.pkl").unlink(missing_ok=True)
     (out / "docids.json").write_text(json.dumps(list(docids)), encoding="utf-8")
     make_embedder = embedder_factory or (lambda name: SentenceTransformerEmbedder(name, device))
     for alias, fingerprint in fingerprints.items():

@@ -1,9 +1,15 @@
 """``rag-eval`` 명령행.
 
-rag-eval synth   --corpus corpus.jsonl --out data/golden/synthetic --n 100
-rag-eval compare --per-query per_query.jsonl --a real --b synthetic --out results/golden.json
-rag-eval judge   --answers answers.jsonl --out results/judgments.jsonl --n 50
-rag-eval report  --per-query ... [--golden results/golden.json] [--judgments ...] --out reports/
+대표 실험
+rag-eval rankstab-fetch --out data/raw/rag_evaluation_result.csv
+rag-eval rankstab  --data data/raw/rag_evaluation_result.csv --n-boot 10000 --seed 0
+
+보조 실험
+rag-eval synth     --corpus corpus.jsonl --out data/golden/synthetic --n 100
+rag-eval compare   --per-query per_query.jsonl --a real --b synthetic --out results/golden.json
+rag-eval stability --per-query per_query.jsonl --golden real --out results/stability.json
+rag-eval judge     --answers answers.jsonl --out results/judgments.jsonl --n 50
+rag-eval report    [--per-query ...] [--golden ...] [--judgments ...] [--stability ...] --out reports/
 """
 
 from __future__ import annotations
