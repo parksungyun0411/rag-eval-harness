@@ -122,7 +122,7 @@ def render_matrix_report(
         ax.set_ylim(0, 1)
         ax.grid(alpha=0.3)
         ax.legend(fontsize=8)
-        ax.set_title(f"recall@k — {g}")
+        ax.set_title(f"recall@k ({g})")
         fig.tight_layout()
         img = f"recall_at_k_{g}.png"
         fig.savefig(out / img, dpi=150)

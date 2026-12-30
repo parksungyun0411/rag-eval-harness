@@ -33,13 +33,13 @@ eval: index  ## 부트스트랩·정확해·정규 근사 → reports/REPORT.md,
 GOLDEN_JSON = $(wildcard results/golden*.json)
 
 report:  ## REPORT.md는 eval이 함께 생성한다. 여기서는 보조 실험 결과가 있으면 보고서로 만든다
-	@test -f reports/REPORT.md || (echo "reports/REPORT.md 없음 — make eval 먼저" && exit 1)
+	@test -f reports/REPORT.md || (echo "reports/REPORT.md 없음. make eval 먼저" && exit 1)
 	$(if $(GOLDEN_JSON)$(wildcard results/judgments.jsonl)$(wildcard results/stability.json), \
 		uv run rag-eval report --out reports \
 		$(if $(wildcard results/stability.json),--stability results/stability.json,) \
 		$(foreach f,$(GOLDEN_JSON),--golden $(f)) \
 		$(if $(wildcard results/judgments.jsonl),--judgments results/judgments.jsonl,), \
-		@echo "보조 실험 결과 없음 — reports/REPORT.md 만 있음")
+		@echo "보조 실험 결과 없음. reports/REPORT.md 만 있음")
 
 serve:  ## 데모 화면 + API (http://localhost:$(PORT))
 	uv run uvicorn rag_eval.demo.app:app --port $(PORT)

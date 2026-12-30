@@ -3,8 +3,8 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x) ? "—" : Number(x).toFixed(d));
-  const pct = (x, d = 1) => (x === null || x === undefined ? "—" : (100 * x).toFixed(d) + "%");
+  const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x) ? "-" : Number(x).toFixed(d));
+  const pct = (x, d = 1) => (x === null || x === undefined ? "-" : (100 * x).toFixed(d) + "%");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let DATA = null;
   let API = false;
@@ -139,10 +139,10 @@
       stat("정규 근사", pct(r.pFlipNormal), "McNemar식 근사") +
       (r.n95ExactSkipped
         ? stat("95%로 가르는 n · 검정력 약 50%", `${Math.ceil(r.n95Normal).toLocaleString()}`,
-          "근사값 — 정규 근사가 5,000을 넘어 정확해 탐색 생략")
+          "근사값(정규 근사가 5,000을 넘어 정확해 탐색 생략)")
         : stat("95%로 가르는 n · 검정력 약 50%", r.n95Exact === null ? "&gt;20,000" : r.n95Exact.toLocaleString(),
           `정확해 · 정규 근사 ${Math.ceil(r.n95Normal).toLocaleString()}`)) +
-      stat("95%로 가르는 n · 검정력 80%", Math.ceil(r.nPower80Normal).toLocaleString(), "근사값 — 정규 근사") +
+      stat("95%로 가르는 n · 검정력 80%", Math.ceil(r.nPower80Normal).toLocaleString(), "근사값(정규 근사)") +
       stat("사용한 불일치율", pct(r.discordance), r.discordanceAssumedIndependent ? "독립 가정으로 계산" : "입력값");
     if (API) {
       const qs = new URLSearchParams({ n, gap });
@@ -177,7 +177,7 @@
       .map((d) => `<option value="${d}">${d === "overall" ? "전체 (300문항)" : d + " (60문항)"}</option>`).join("");
     $("scope").addEventListener("change", renderChart);
     renderChart();
-    const opts = '<option value="">—</option>' +
+    const opts = '<option value="">-</option>' +
       DATA.leaderboard.map((r) => `<option>${esc(r.system)}</option>`).join("");
     $("sysA").innerHTML = opts; $("sysB").innerHTML = opts;
     $("sysA").value = DATA.leaderboard[0].system; $("sysB").value = DATA.leaderboard[1].system;

@@ -52,7 +52,7 @@ def _write_csv(path: Path, header: Sequence[str], rows: Sequence[Sequence[Any]])
 
 def _f(x: float | None, d: int = 3) -> str:
     if x is None or (isinstance(x, float) and math.isinf(x)):
-        return "—"
+        return "-"
     return f"{x:.{d}f}"
 
 
@@ -421,7 +421,7 @@ def _render_report(
                 ["정답 라벨", "데이터셋의 `*_ox` 열 (작성자가 LLM 평가기 4종 투표로 판정)"],
                 ["추출", f"{meta['sampling']} {B}회, seed {meta['seed']} (도메인별은 seed+1…+5)"],
                 ["n 격자", f"전체 {meta['overall_ns']}, 도메인 {meta['domain_ns']}"],
-                ["명령", f"`{meta['command']}`" if meta["command"] else "—"],
+                ["명령", f"`{meta['command']}`" if meta["command"] else "-"],
             ],
         ),
         "",
@@ -465,8 +465,8 @@ def _render_report(
                 f"{_f(c['tau_mean'])} {_ci(c['tau_lo'], c['tau_hi'])}",
                 f"{_f(c['top1_held'])} {_ci(c['top1_lo'], c['top1_hi'])}",
                 _f(1 - c["top1_held"]),
-                f"{_f(c['top3_held'])}" if "top3_held" in c else "—",
-                f"{_f(c['top5_held'])}" if "top5_held" in c else "—",
+                f"{_f(c['top3_held'])}" if "top3_held" in c else "-",
+                f"{_f(c['top5_held'])}" if "top5_held" in c else "-",
                 f"{_f(c['order_held'], 4)}",
             ]
         )
@@ -513,11 +513,11 @@ def _render_report(
                 "<0.0001" if pr["mcnemar_p"] < 1e-4 else _f(pr["mcnemar_p"], 4),
                 str(pr["n_sim_grid"]) if pr["n_sim_grid"] is not None else f">{Q}",
                 str(pr["n_exact"]) if pr["n_exact"] is not None else ">20000",
-                str(math.ceil(pr["n_normal"])) if math.isfinite(pr["n_normal"]) else "—",
+                str(math.ceil(pr["n_normal"])) if math.isfinite(pr["n_normal"]) else "-",
                 (
                     str(math.ceil(pr["n_power80_normal"]))
                     if math.isfinite(pr["n_power80_normal"])
-                    else "—"
+                    else "-"
                 ),
             ]
         )

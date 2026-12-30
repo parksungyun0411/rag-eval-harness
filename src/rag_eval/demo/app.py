@@ -46,7 +46,7 @@ def create_app(web_dir: str | Path | None = None) -> FastAPI:
     def results() -> dict[str, Any]:
         if "data" not in cache:
             if not results_path.exists():
-                raise HTTPException(503, "results.json 없음 — rag-eval rankstab 을 먼저 실행하세요")
+                raise HTTPException(503, "results.json 없음. rag-eval rankstab 을 먼저 실행하세요")
             cache["data"] = json.loads(results_path.read_text(encoding="utf-8"))
         return cache["data"]
 
