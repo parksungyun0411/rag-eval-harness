@@ -95,7 +95,6 @@ def _cmd_rankstab(args: argparse.Namespace) -> None:
 
 
 def _cmd_report(args: argparse.Namespace) -> None:
-    from rag_eval.judge import aggregate_judgments
     from rag_eval.report import (
         render_golden_report,
         render_judge_report,
@@ -114,9 +113,7 @@ def _cmd_report(args: argparse.Namespace) -> None:
         comparison = json.loads(Path(path).read_text(encoding="utf-8"))
         written.append(render_golden_report(comparison, args.out))
     if args.judgments:
-        written.append(
-            render_judge_report(aggregate_judgments(list(read_jsonl(args.judgments))), args.out)
-        )
+        written.append(render_judge_report(list(read_jsonl(args.judgments)), args.out))
     for path in args.stability or []:
         result = json.loads(Path(path).read_text(encoding="utf-8"))
         written.append(render_stability_report(result, args.out))

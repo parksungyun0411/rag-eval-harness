@@ -112,3 +112,28 @@ def aggregate_judgments(judgments: Sequence[dict[str, Any]], pass_score: int = 4
             "pass_ci": [lo, hi],
         }
     return result
+
+
+def judge_agreement(
+    a: Sequence[dict[str, Any]], b: Sequence[dict[str, Any]], pass_score: int = 4
+) -> dict[str, Any]:
+    """같은 답변을 채점한 두 판정 모델의 통과(4점 이상) 일치율과 Cohen's kappa.
+
+    둘 다 파싱에 성공한 답변만 센다. 두 모델이 똑같이 모두 통과(또는 모두 탈락)로 채점하면
+    kappa 는 정의되지 않아 None 이다.
+    """
+    other = {j["qid"]: j for j in b if "parse_error" not in j}
+    pairs = [(j, other[j["qid"]]) for j in a if "parse_error" not in j and j["qid"] in other]
+    result: dict[str, Any] = {"n": len(pairs), "criteria": {}}
+    if not pairs:
+        return result
+    for c in CRITERIA:
+        x = [i[c] >= pass_score for i, _ in pairs]
+        y = [j[c] >= pass_score for _, j in pairs]
+        n = len(pairs)
+        observed = sum(p == q for p, q in zip(x, y, strict=True)) / n
+        px, py = sum(x) / n, sum(y) / n
+        chance = px * py + (1 - px) * (1 - py)
+        kappa = None if chance == 1 else (observed - chance) / (1 - chance)
+        result["criteria"][c] = {"agreement": observed, "kappa": kappa}
+    return result

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 from collections.abc import Mapping, Sequence
+from itertools import combinations, cycle
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from rag_eval.judge import aggregate_judgments, judge_agreement  # noqa: E402
 from rag_eval.matrix import summarize  # noqa: E402
 from rag_eval.stats import mcnemar_test, wilson_interval  # noqa: E402
 
@@ -198,16 +200,15 @@ def render_golden_report(
         parts += [_table(["설정", a, b, "gap", f"순위({a})", f"순위({b})"], body), ""]
     if plot_metric in comparison["metrics"]:
         pc = comparison["metrics"][plot_metric]["per_config"]
-        fig, ax = plt.subplots(figsize=(5, 5))
-        xs, ys = [p[a] for p in pc], [p[b] for p in pc]
-        ax.scatter(xs, ys)
-        for p in pc:
-            ax.annotate(
-                p["config"], (p[a], p[b]), fontsize=7, xytext=(3, 3), textcoords="offset points"
-            )
-        ax.plot([0, 1], [0, 1], linestyle="--", color="gray", linewidth=1)
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
+        fig, ax = plt.subplots(figsize=(5.5, 5.5))
+        for p, marker in zip(pc, cycle("osD^vPX")):
+            ax.scatter(p[a], p[b], marker=marker, label=p["config"])
+        values = [p[g] for p in pc for g in (a, b)]
+        lim = (min(values) - 0.02, max(values) + 0.02)
+        ax.plot(lim, lim, linestyle="--", color="gray", linewidth=1)
+        ax.set_xlim(lim)
+        ax.set_ylim(lim)
+        ax.legend(fontsize=8)
         ax.set_xlabel(f"{plot_metric} ({a})")
         ax.set_ylabel(f"{plot_metric} ({b})")
         ax.grid(alpha=0.3)
@@ -221,25 +222,42 @@ def render_golden_report(
     return path
 
 
-def render_judge_report(aggregate: Mapping[str, Any], out_dir: str | Path) -> Path:
+def render_judge_report(judgments: Sequence[Mapping[str, Any]], out_dir: str | Path) -> Path:
+    """판정 모델별 표와, 모델이 둘 이상이면 모델 사이의 일치율."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    parts = [
-        "# 답변 LLM 판정 (표본)",
-        "",
-        f"생성: {_stamp()} · 표본 {aggregate['n']}건, 파싱 성공 {aggregate['n_valid']}건",
-        "",
-    ]
-    body = [
-        [
-            c,
-            _fmt(v["mean"], 2),
-            _fmt(v["pass_rate"]),
-            f"[{_fmt(v['pass_ci'][0])}, {_fmt(v['pass_ci'][1])}]",
+    by_judge: dict[str, list[Mapping[str, Any]]] = {}
+    for j in judgments:
+        by_judge.setdefault(j["judge"], []).append(j)
+    parts = ["# 답변 LLM 판정 (표본)", "", f"생성: {_stamp()}", ""]
+    for name, rows in by_judge.items():
+        agg = aggregate_judgments(rows)
+        body = [
+            [c, _fmt(v["mean"], 2), _fmt(v["pass_rate"]), _interval(v["pass_ci"])]
+            for c, v in agg["criteria"].items()
         ]
-        for c, v in aggregate["criteria"].items()
-    ]
-    parts += [_table(["항목", "평균(1~5)", "통과율(≥4)", "95% CI (Wilson)"], body), ""]
+        parts += [
+            f"## 판정 모델 `{name}`",
+            "",
+            f"표본 {agg['n']}건, 파싱 성공 {agg['n_valid']}건",
+            "",
+            _table(["항목", "평균(1~5)", "통과율(≥4)", "95% CI (Wilson)"], body),
+            "",
+        ]
+    for a, b in combinations(by_judge, 2):
+        res = judge_agreement(by_judge[a], by_judge[b])
+        body = [
+            [c, _fmt(v["agreement"]), "-" if v["kappa"] is None else _fmt(v["kappa"])]
+            for c, v in res["criteria"].items()
+        ]
+        parts += [
+            f"## 일치: `{a}` 대 `{b}`",
+            "",
+            f"둘 다 파싱에 성공한 {res['n']}건의 통과 여부",
+            "",
+            _table(["항목", "일치율", "Cohen's kappa"], body),
+            "",
+        ]
     path = out / "judge.md"
     path.write_text("\n".join(parts), encoding="utf-8")
     return path

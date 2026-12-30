@@ -7,7 +7,12 @@ import pytest
 
 from rag_eval.cli import main as cli_main
 from rag_eval.golden import _ranks, compare_golden_sets
-from rag_eval.judge import aggregate_judgments, judge_answers, parse_judgment
+from rag_eval.judge import (
+    aggregate_judgments,
+    judge_agreement,
+    judge_answers,
+    parse_judgment,
+)
 from rag_eval.matrix import run_matrix, summarize
 from rag_eval.report import render_golden_report, render_judge_report, render_matrix_report
 from rag_eval.synth import generate_synthetic_golden
@@ -154,9 +159,26 @@ def test_reports(golden, tmp_path):
     assert "Kendall" in g.read_text(encoding="utf-8")
     assert (tmp_path / "golden_scatter_real_synthetic_hit_at_10.png").exists()
 
-    agg = aggregate_judgments([{"groundedness": 5, "correctness": 3, "helpfulness": 4}])
-    j = render_judge_report(agg, tmp_path)
-    assert "groundedness" in j.read_text(encoding="utf-8")
+    scores = {"groundedness": 5, "correctness": 3, "helpfulness": 4}
+    judgments = [{"qid": "q", "judge": name, **scores} for name in ("j1", "j2")]
+    j = render_judge_report(judgments, tmp_path).read_text(encoding="utf-8")
+    assert "판정 모델 `j1`" in j and "일치: `j1` 대 `j2`" in j
+
+
+def test_judge_agreement_known():
+    def rows(scores):
+        return [
+            {"qid": f"q{i}", "groundedness": s, "correctness": 5, "helpfulness": 1}
+            for i, s in enumerate(scores)
+        ]
+
+    broken = {"qid": "q9", "parse_error": "깨진 출력"}
+    # 통과 여부 표: 둘 다 통과 2, a만 1, b만 0, 둘 다 탈락 1 → 일치 0.75, 우연 0.5, kappa 0.5
+    res = judge_agreement(rows([5, 4, 4, 2]) + [broken], rows([4, 4, 3, 1]) + [broken])
+    assert res["n"] == 4
+    assert res["criteria"]["groundedness"]["agreement"] == pytest.approx(0.75)
+    assert res["criteria"]["groundedness"]["kappa"] == pytest.approx(0.5)
+    assert res["criteria"]["correctness"] == {"agreement": 1.0, "kappa": None}
 
 
 def test_synth():
