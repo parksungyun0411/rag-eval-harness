@@ -121,7 +121,7 @@ flip_probability(n=300, gap=0.01, discordance=0.05)
 
 ### 실제 질의 대 합성 질의 골든셋 (보조 실험)
 
-같은 검색 설정 7종을 실제 민원 질의 150건과 LLM 합성 질의로 각각 측정해 점수 차와 설정 순위의 상관을 계산했습니다. 데이터·색인·검색은 소비 프로젝트 [minwon-rag](https://github.com/parksungyun0411/minwon-rag)가 맡고, 2026-12-29에 Kaggle T4 두 장에서 실행했습니다(환경·절차는 [docs/kaggle_golden.md](docs/kaggle_golden.md)). 정답 라벨은 세 골든셋 모두 사람이 아니라 인용 법령 규칙으로 붙였습니다.
+같은 검색 설정 7종을 실제 민원 질의 150건과 LLM 합성 질의로 각각 측정해 점수 차와 설정 순위의 상관을 계산했습니다. 데이터·색인·검색은 소비 프로젝트 [minwon-rag](https://github.com/parksungyun0411/minwon-rag)가 맡고, 2026-12-29에 Kaggle T4 두 장에서 실행했습니다(환경·절차는 [docs/kaggle_golden.md](docs/kaggle_golden.md)). 정답 라벨은 세 골든셋 모두 사람이 아니라 인용 법령 규칙으로 붙였습니다. 코퍼스 문서에서 만든 골든셋에는 질의를 만든 출처 문서도 정답(등급 2)으로 넣었습니다.
 
 nDCG@10 결과입니다. 점수 차는 7종 평균의 합성 − 실제이고, 대괄호는 질의를 10,000회 복원추출한 95% 구간입니다(`results/golden*.json`).
 
