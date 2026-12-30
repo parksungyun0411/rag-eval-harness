@@ -47,3 +47,5 @@ testpaths = ["tests"]
 # 보고서 본문·데이터 출처 주석의 한국어 문장 길이
 "src/rag_eval/leaderboard_experiment.py" = ["E501"]
 "src/rag_eval/datasets/allganize_ko.py" = ["E501"]
+# 커널 스크립트 안의 셸 명령 길이
+"scripts/*.py" = ["E501"]

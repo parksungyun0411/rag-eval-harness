@@ -1,7 +1,7 @@
 """선택 백엔드: OpenSearch + nori 형태소 분석기 BM25.
 
-이 모듈은 테스트되지 않았다. 개발 환경에 Docker가 없어
-OpenSearch에 실제로 붙여 본 적이 없다. 설정의 ``lexical_backend: opensearch`` 로 켠다.
+설정의 ``lexical_backend: opensearch`` 로 켠다. OpenSearch 서버가 있어야 해서 단위 테스트에는 없고,
+2026-12-29 에 OpenSearch 2.17.1 + analysis-nori 로 색인·검색을 확인했다(``docs/kaggle_golden.md``).
 """
 
 from __future__ import annotations

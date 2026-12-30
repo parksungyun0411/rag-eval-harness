@@ -3,7 +3,7 @@
 - ``lexical``: Kiwi 토크나이저(선택 의존성 ``kiwi``), 프로세스 내 BM25
 - ``dense``: 임베더 프로토콜, sentence-transformers 임베더(선택 의존성 ``models``), 전수 탐색 색인
 - ``fusion``: RRF 하이브리드, 크로스인코더 리랭커
-- ``opensearch``: OpenSearch+nori 어휘 백엔드(선택 의존성 ``opensearch``, 미검증)
+- ``opensearch``: OpenSearch+nori 어휘 백엔드(선택 의존성 ``opensearch``)
 - ``stack``: YAML 설정 → 이름별 검색기 팩토리, 색인 생성
 
 무거운 의존성(kiwipiepy, sentence-transformers, opensearch-py)은 해당 클래스를
