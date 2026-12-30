@@ -8,7 +8,7 @@ PORT ?= 8000
 RUN = uv run $(if $(wildcard .env),--env-file .env,)
 
 .PHONY: setup test lint collect index eval report serve \
-	golden-collect golden-index golden-eval golden-report
+	golden-collect golden-index golden-eval golden-compare golden-report
 
 setup:
 	uv sync --extra kiwi --extra demo --extra llm --extra models
@@ -30,12 +30,14 @@ index: collect  ## 시스템 × 질문 정답 행렬
 eval: index  ## 부트스트랩·정확해·정규 근사 → reports/REPORT.md, reports/rank_stability/, web/data/
 	uv run rag-eval rankstab --data $(DATA) --n-boot $(N_BOOT) --seed $(SEED)
 
+GOLDEN_JSON = $(wildcard results/golden*.json)
+
 report:  ## REPORT.md는 eval이 함께 생성한다. 여기서는 보조 실험 결과가 있으면 보고서로 만든다
 	@test -f reports/REPORT.md || (echo "reports/REPORT.md 없음 — make eval 먼저" && exit 1)
-	$(if $(wildcard results/golden.json)$(wildcard results/judgments.jsonl)$(wildcard results/stability.json), \
+	$(if $(GOLDEN_JSON)$(wildcard results/judgments.jsonl)$(wildcard results/stability.json), \
 		uv run rag-eval report --out reports \
 		$(if $(wildcard results/stability.json),--stability results/stability.json,) \
-		$(if $(wildcard results/golden.json),--golden results/golden.json,) \
+		$(foreach f,$(GOLDEN_JSON),--golden $(f)) \
 		$(if $(wildcard results/judgments.jsonl),--judgments results/judgments.jsonl,), \
 		@echo "보조 실험 결과 없음 — reports/REPORT.md 만 있음")
 
@@ -63,5 +65,13 @@ golden-eval:
 		--out results/stability.json
 	$(RUN) rag-eval compare --per-query $(PER_QUERY) --a real --b synthetic --out results/golden.json
 	$(RUN) rag-eval judge --answers $(ANSWERS) --out results/judgments.jsonl --n $(JUDGE_N)
+
+golden-compare:  ## 커밋된 results/golden_per_query.jsonl 에서 비교 3종을 다시 계산 (모델·키 불필요)
+	uv run rag-eval compare --per-query results/golden_per_query.jsonl --a real --b synthetic \
+		--out results/golden.json
+	uv run rag-eval compare --per-query results/golden_per_query.jsonl --a real --b synthetic-no-source \
+		--out results/golden_no_source.json
+	uv run rag-eval compare --per-query results/golden_per_query.jsonl --a real --b synthetic-paired \
+		--out results/golden_paired.json
 
 golden-report: report
