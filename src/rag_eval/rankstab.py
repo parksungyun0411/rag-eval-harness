@@ -367,5 +367,40 @@ def approximation_check(X: np.ndarray, result: dict[str, Any]) -> list[dict[str,
     return rows
 
 
+def extrapolation_check(
+    pairs: Sequence[dict[str, Any]], n_boot: int = 2000, seed: int = 0
+) -> list[dict[str, Any]]:
+    """``pair_analysis`` 가 계산한 필요한 질문 수만큼 뽑아, 계산한 대로 갈리는지 시뮬레이션한다.
+
+    질문 n건을 복원추출하면 (위만 맞힘, 아래만 맞힘, 나머지) 건수는 다항 분포를 따른다. 그래서
+    필요한 n이 전체 질문 수보다 커도 질문을 하나씩 뽑지 않고 건수만 뽑는다. 지금의 질문 분포가
+    유지된다는 가정은 그대로다. 계산식이 그 가정 아래에서 맞는지만 확인한다.
+
+    - ``hold``: n_exact 에서 위 시스템이 엄격히 앞서는 비율 (기대값 0.975 이상)
+    - ``power_at_exact``, ``power_at_power80``: 두 n에서 McNemar 통계량 (n+ - n-)/√(n+ + n-) 이
+      1.96 이상인 비율 (기대값 약 0.5, 0.8)
+    """
+    rng = np.random.default_rng(seed)
+
+    def draw(p: dict[str, Any], n: int) -> tuple[np.ndarray, np.ndarray]:
+        rest = max(0.0, 1 - p["p_pos"] - p["p_neg"])
+        up, down, _ = rng.multinomial(n, [p["p_pos"], p["p_neg"], rest], size=n_boot).T
+        return up > down, (up - down) >= Z975 * np.sqrt(np.maximum(up + down, 1))
+
+    rows = []
+    for p in pairs:
+        if p["gap"] <= 0:
+            continue
+        row: dict[str, Any] = {"upper": p["upper"], "lower": p["lower"], "n_exact": p["n_exact"]}
+        row["hold"] = row["power_at_exact"] = None
+        if p["n_exact"] is not None:
+            hold, separated = draw(p, p["n_exact"])
+            row["hold"], row["power_at_exact"] = float(hold.mean()), float(separated.mean())
+        row["n_power80"] = math.ceil(p["n_power80_normal"])
+        row["power_at_power80"] = float(draw(p, row["n_power80"])[1].mean())
+        rows.append(row)
+    return rows
+
+
 def domain_winners(full: np.ndarray, systems: Sequence[str]) -> list[str]:
     return [s for s, v in zip(systems, full, strict=True) if v == full.max()]

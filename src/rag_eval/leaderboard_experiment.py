@@ -31,6 +31,7 @@ from rag_eval.datasets.allganize_ko import CorrectnessMatrix  # noqa: E402
 from rag_eval.rankstab import (  # noqa: E402
     approximation_check,
     domain_winners,
+    extrapolation_check,
     pair_analysis,
     rank_stability,
 )
@@ -184,6 +185,22 @@ def run(
         [[r["upper"], r["lower"], r["n"], r["sim"], r["exact"], r["normal"]] for r in approx],
     )
 
+    extra = extrapolation_check(pairs, n_boot=n_boot, seed=_extra_seed(seed))
+    extra_cols = [
+        "upper",
+        "lower",
+        "n_exact",
+        "hold",
+        "power_at_exact",
+        "n_power80",
+        "power_at_power80",
+    ]
+    _write_csv(
+        sub / "extrapolation_check.csv",
+        extra_cols,
+        [["" if r[c] is None else r[c] for c in extra_cols] for r in extra],
+    )
+
     # 도메인별
     domain_curves: dict[str, Any] = {}
     domain_rows: list[list[Any]] = []
@@ -226,7 +243,9 @@ def run(
         "command": command,
         "generated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
-    report = _render_report(cm, lb_rows, overall, pairs, approx, domain_curves, corr_rows, meta)
+    report = _render_report(
+        cm, lb_rows, overall, pairs, approx, extra, domain_curves, corr_rows, meta
+    )
     (out / "REPORT.md").write_text(report, encoding="utf-8")
     log(f"[rankstab] {out / 'REPORT.md'}")
     if web_dir is not None:
@@ -360,7 +379,30 @@ def _curve_at(curve: list[dict[str, Any]], n: int) -> dict[str, Any]:
     return next(c for c in curve if c["n"] == n)
 
 
-def _render_report(cm, lb_rows, overall, pairs, approx, domain_curves, corr_rows, meta) -> str:
+def _extra_seed(seed: int) -> int:
+    """전체(seed)와 도메인별(seed+1~) 부트스트랩이 쓰지 않는 값."""
+    return seed + 1 + len(allganize_ko.DOMAINS)
+
+
+def _extra_table(extra) -> str:
+    body = []
+    for label, want, key, n_key in (
+        ("정확해 n에서 위 시스템이 엄격히 앞서는 비율", "0.975 이상", "hold", "n_exact"),
+        ("정확해 n에서 검정력", "약 0.5", "power_at_exact", "n_exact"),
+        ("검정력 80% n에서 검정력", "약 0.8", "power_at_power80", "n_power80"),
+    ):
+        done = [r for r in extra if r[key] is not None]
+        if done:
+            ns, vals = [r[n_key] for r in done], [r[key] for r in done]
+            body.append(
+                [label, want, str(len(done)), f"{min(ns)}~{max(ns)}", _f(min(vals)), _f(max(vals))]
+            )
+    return _table(["확인한 값", "기대값", "쌍", "n 범위", "최소", "최대"], body)
+
+
+def _render_report(
+    cm, lb_rows, overall, pairs, approx, extra, domain_curves, corr_rows, meta
+) -> str:
     S, Q = cm.X.shape
     B = meta["n_boot"]
     p = [
@@ -544,6 +586,21 @@ def _render_report(cm, lb_rows, overall, pairs, approx, domain_curves, corr_rows
         ),
         "",
         "![approx](rank_stability/approx_check.png)",
+        "",
+        "### 필요한 질문 수에서의 시뮬레이션",
+        "",
+        "3절의 필요한 질문 수는 300을 넘는 쌍이 많습니다. 관측된 비율을 참값으로 두고 그 n만큼 뽑아, "
+        "계산한 대로 갈리는지 확인했습니다"
+        f"(쌍마다 {meta['n_boot']}회, seed {_extra_seed(meta['seed'])}). "
+        "지금의 질문 분포가 유지된다는 가정 자체는 이 방법으로 확인하지 못합니다. "
+        "원자료: `rank_stability/extrapolation_check.csv`",
+        "",
+        _extra_table(extra),
+        "",
+        f"{meta['n_boot']}회 추출의 몬테카를로 표준오차는 0.975 근처에서 "
+        f"{_f((0.975 * 0.025 / meta['n_boot']) ** 0.5, 4)}, 0.5 근처에서 "
+        f"{_f(0.5 / meta['n_boot'] ** 0.5, 4)}입니다. 기대값 0.5와 0.8은 n이 클 때의 근사라 "
+        "n이 작은 쌍에서는 더 벗어날 수 있습니다.",
         "",
         "## 5. 도메인별 (각 60문항)",
         "",

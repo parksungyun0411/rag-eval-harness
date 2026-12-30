@@ -69,6 +69,7 @@ def test_run_experiment_outputs(tmp_path):
         "curve_domain.csv",
         "adjacent_pairs.csv",
         "approx_check.csv",
+        "extrapolation_check.csv",
         "domain_best_share.csv",
         "domain_rank_corr.csv",
         "correctness_matrix.csv",

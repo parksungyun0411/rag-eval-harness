@@ -9,6 +9,7 @@ from scipy import stats
 from rag_eval.rankstab import (
     approximation_check,
     exact_n_required,
+    extrapolation_check,
     flip_probability,
     kendall_tau_b,
     normal_hold_prob,
@@ -153,6 +154,21 @@ def test_pair_analysis_and_approx_check():
     assert [r["n"] for r in rows] == [1, 3, 101]
     for r in rows:
         assert r["sim"] == pytest.approx(r["exact"], abs=0.03)
+
+
+def test_extrapolation_check_matches_required_n():
+    # a만 맞힘 9문항, b만 맞힘 6문항, 나머지 85문항 → 필요한 n이 전체 질문 수 100보다 크다
+    a = np.array([1.0] * 9 + [0.0] * 6 + [1.0] * 85)
+    b = np.array([0.0] * 9 + [1.0] * 6 + [1.0] * 85)
+    X = np.vstack([a, b, b])  # b 두 개는 동점이라 가를 수 없는 쌍이고 결과에서 빠진다
+    names = ["a", "b1", "b2"]
+    pairs = pair_analysis(X, names, rank_stability(X, names, ns=[100], n_boot=50))
+    rows = extrapolation_check(pairs, n_boot=20_000, seed=0)
+    assert [r["lower"] for r in rows] == ["b1"] and rows[0]["n_exact"] > 100
+    expected = paired_sum_probs(rows[0]["n_exact"], 0.09, 0.06)[0]
+    assert rows[0]["hold"] == pytest.approx(expected, abs=0.005)
+    assert rows[0]["power_at_exact"] == pytest.approx(0.5, abs=0.03)
+    assert rows[0]["power_at_power80"] == pytest.approx(0.8, abs=0.02)
 
 
 def test_normal_n_required_power():

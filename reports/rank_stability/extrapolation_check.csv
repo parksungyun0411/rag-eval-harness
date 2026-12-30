@@ -1,0 +1,23 @@
+upper,lower,n_exact,hold,power_at_exact,n_power80,power_at_power80
+Alli (claude3.5-sonnet),Alli (claude3-opus),2000,0.977300,0.521400,3917,0.801200
+Alli (claude3-opus),Alli (gpt-4o),143,0.975200,0.536100,269,0.832400
+Alli (gpt-4o),Alli (gpt-4),10513,0.976400,0.506600,21185,0.793200
+Alli (gpt-4),Alli (gpt-4-turbo),,,,91825,0.798800
+Alli (gpt-4-turbo),Alli (alpha-ko-202411-32B),,,,105953,0.796000
+Alli (alpha-ko-202411-32B),Alli (gpt-4o-mini),11666,0.975100,0.495700,23539,0.802200
+Alli (gpt-4o-mini),Upstage (gpt-4-turbo),2606,0.972700,0.507900,5225,0.796000
+Upstage (gpt-4-turbo),OpenAI Assistant (gpt-4-turbo),7393,0.976400,0.501100,14906,0.797500
+OpenAI Assistant (gpt-4-turbo),OpenAI Assistant (gpt-4),1003,0.974800,0.518300,1979,0.801600
+OpenAI Assistant (gpt-4),Upstage (gpt-4),13972,0.972200,0.500300,28249,0.797900
+Upstage (gpt-4),Alli (Llama-3-Alpha-Ko-8B-Instruct-Pro),1907,0.975800,0.504900,3819,0.801100
+Alli (Llama-3-Alpha-Ko-8B-Instruct-Pro),Alli (KONI-Llama3-8B-Instruct),1003,0.974300,0.508400,1979,0.801000
+Alli (KONI-Llama3-8B-Instruct),Upstage (solar),7418,0.975400,0.505600,15004,0.801900
+Upstage (solar),Langchain (gpt-4-turbo),1896,0.975400,0.513200,3789,0.800300
+Langchain (gpt-4-turbo),Cohere (command-r-plus),368,0.973100,0.514700,718,0.799500
+Cohere (command-r-plus),Cohere (command-r),,,,110662,0.795600
+Cohere (command-r),Upstage (gpt-3.5-turbo),1510,0.975300,0.505800,3010,0.800300
+Upstage (gpt-3.5-turbo),Alli (Llama-3-Alpha-Ko-8B-Instruct),,,,68278,0.801000
+Alli (Llama-3-Alpha-Ko-8B-Instruct),Langchain (gpt-3.5-turbo),117,0.978700,0.526500,221,0.798800
+Langchain (gpt-3.5-turbo),Anything LLM (claude3-opus),399,0.975000,0.511900,782,0.796700
+Anything LLM (claude3-opus),Anything LLM (gpt-4-turbo),369,0.973000,0.522700,712,0.806800
+Anything LLM (gpt-4-turbo),Anything LLM (gpt-3.5-turbo),44,0.977300,0.515100,81,0.810900
