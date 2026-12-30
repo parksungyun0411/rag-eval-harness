@@ -27,7 +27,6 @@ import numpy as np  # noqa: E402
 from scipy import stats as _st  # noqa: E402
 
 from rag_eval.datasets import allganize_ko  # noqa: E402
-from rag_eval.datasets.allganize_ko import CorrectnessMatrix  # noqa: E402
 from rag_eval.rankstab import (  # noqa: E402
     approximation_check,
     domain_winners,
@@ -691,7 +690,3 @@ def _write_web(web_dir: Path, cm, lb_rows, overall, pairs, domain_curves, corr_r
     (web_dir / "results.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"
     )
-
-
-def load_matrix_csv(path: str | Path) -> CorrectnessMatrix:
-    return CorrectnessMatrix.from_csv(path)

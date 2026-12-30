@@ -162,7 +162,6 @@ def test_stack_end_to_end(tmp_path):
     assert len(rows) == 6
     # 같은 임베딩 모델은 설정 두 개가 써도 한 번만 적재
     assert built == ["stub-model"]
-    assert stack.build_named("bm25") is stack.lexical()
 
 
 def test_index_is_rebuilt_when_docs_or_model_change(tmp_path):

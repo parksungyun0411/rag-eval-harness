@@ -183,9 +183,6 @@ class RetrievalStack:
             )
         return base
 
-    def build_named(self, name: str) -> Retriever:
-        return self.build(next(c for c in self.cfg.configs if c["name"] == name))
-
     def factories(self) -> dict[str, Callable[[], Retriever]]:
         return {c["name"]: (lambda c=c: self.build(c)) for c in self.cfg.configs}
 
