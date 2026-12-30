@@ -272,7 +272,7 @@ def render_stability_report(result: Mapping[str, Any], out_dir: str | Path) -> P
     sampling = "복원추출(부트스트랩)" if result["replace"] else "비복원추출(부분집합)"
     need = min_n_for(result, 0.9)
     parts = [
-        f"# 질의 수에 따른 설정 순위 안정성 — `{result['golden']}` · {result['metric']}",
+        f"# 질의 수에 따른 설정 순위 안정성: `{result['golden']}` · {result['metric']}",
         "",
         f"생성: {_stamp()} · 설정 {len(result['configs'])}개 · 전체 질의 {result['n_queries']}건 · "
         f"{sampling} {result['n_boot']}회 · seed {result['seed']}",

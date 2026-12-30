@@ -1,6 +1,6 @@
-# 질의 수에 따른 설정 순위 안정성 — `real` · ndcg@10
+# 질의 수에 따른 설정 순위 안정성: `real` · ndcg@10
 
-생성: 2026-12-30 09:22 · 설정 7개 · 전체 질의 150건 · 복원추출(부트스트랩) 1000회 · seed 0
+생성: 2026-12-30 12:02 · 설정 7개 · 전체 질의 150건 · 복원추출(부트스트랩) 1000회 · seed 0
 
 전체 질의 순위: `hybrid-kure` > `hybrid-bge-m3-rerank` > `hybrid-bge-m3` > `hybrid-kure-rerank` > `bm25` > `dense-kure` > `dense-bge-m3`
 

@@ -31,7 +31,7 @@ LLM은 모두 fp16, temperature 0, seed 42로 실행했습니다.
 | `synthetic-no-source` | `synthetic`과 같음 | `synthetic`에서 출처 문서를 정답과 순위 양쪽에서 뺌 | 129 |
 | `synthetic-paired` | `real`의 질의 150건에 달린 기관 답변에서 LLM이 생성 | `real`의 라벨 그대로 | 150 |
 
-`synthetic`에는 질의를 만든 문서가 코퍼스와 정답에 들어 있지만, `real`의 답변 문서는 코퍼스에 없습니다. 이 차이를 가르려고 뒤의 두 골든셋을 더했습니다. `synthetic-no-source`는 결과를 본 뒤에 더한 사후 분석이고, 출처 문서만 정답이던 21건이 빠집니다(`scripts/golden_without_source.py`, 검색은 다시 하지 않음).
+`synthetic`에는 질의를 만든 문서가 코퍼스와 정답에 들어 있지만, `real`의 답변 문서는 코퍼스에 없습니다. 이 차이를 가르려고 뒤의 두 골든셋을 더했습니다. `synthetic-no-source`는 결과를 본 뒤에 더한 사후 분석이고, 출처 문서만 정답이던 21건이 빠집니다(`scripts/golden_without_source.py`, 검색은 다시 하지 않음). 빠진 21건은 7종 평균 nDCG@10이 0.985인 쉬운 질의입니다. 실제 질의와의 차이는 150건에서 0.204, 출처 문서를 둔 채 129건만 보면 0.153, 출처 문서까지 빼면 -0.031입니다(`results/golden_per_query.jsonl`에서 계산).
 
 ## 확인한 것
 
@@ -54,6 +54,8 @@ LLM은 모두 fp16, temperature 0, seed 42로 실행했습니다.
 ## OpenSearch 확인
 
 rag-eval-harness의 `build_indexes` → `RetrievalStack` → `run_matrix` 경로를 `lexical_backend`만 바꿔 두 번 실행했습니다. 두 백엔드 모두 14,858건을 색인하고 같은 실제 질의 150건을 검색했습니다. 지표는 `reports/lexical_backend/retrieval.md`에 있고, README에 적은 차이의 구간은 아래 코드로 계산했습니다.
+
+`kiwi_bm25`의 지표는 `results/golden_per_query.jsonl`의 `bm25`와 질의 두 건에서 다릅니다. 6916151은 nDCG@10이 0.8630 대 0.8604이고, 6916824는 nDCG@20과 mAP만 다릅니다. 두 실행의 순위를 비교하면 자리별 점수는 부동소수 오차(최대 1.5e-14) 안에서 같고, 점수가 같은 문서끼리 순서만 바뀌었습니다. 6916151에서는 제목·질의·답변이 똑같아 점수도 같은 민원 두 건(6903630, 6910783)이 9위와 10위에서 자리를 바꿨는데, 뒤의 것만 정답이라 값이 달라졌습니다. BM25 상위 k를 고르는 `np.argpartition`은 동점의 순서를 정해 두지 않아 실행 환경에 따라 순서가 달라질 수 있습니다. 150건 평균 nDCG@10은 둘 다 0.452입니다.
 
 ```python
 import numpy as np
