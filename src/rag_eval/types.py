@@ -58,7 +58,9 @@ class GoldenSet:
             meta[row["qid"]] = {k: v for k, v in row.items() if k not in ("qid", "text")}
         qrels: Qrels = {}
         for row in read_jsonl(directory / "qrels.jsonl"):
-            qrels.setdefault(row["qid"], {})[row["docid"]] = int(row["grade"])
+            if type(row["grade"]) is not int:
+                raise ValueError(f"qrels.jsonl 의 grade 는 정수여야 합니다: {row}")
+            qrels.setdefault(row["qid"], {})[row["docid"]] = row["grade"]
         return cls(name=name or directory.name, queries=queries, qrels=qrels, meta=meta)
 
     def save(self, directory: str | Path) -> None:

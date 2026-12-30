@@ -219,3 +219,83 @@ def test_js_and_python_accept_float_rounding_case():
     got = json.loads(_node(js))
     want = flip_probability(10, 0.1, accuracy=1.0)
     assert got["pFlip"] == pytest.approx(want["p_flip"], abs=1e-12)
+
+
+# app.js 를 가짜 document·fetch 로 돌린다. /api/flip 응답은 시험이 정한 순서로 돌려준다.
+APP_HARNESS = """
+const fs = require("fs"), path = require("path"), web = path.dirname(process.argv[1]);
+globalThis.Flip = require(process.argv[1]);
+const els = {}, pending = [];
+globalThis.document = { getElementById: (id) => (els[id] ??= {
+  value: "", innerHTML: "", textContent: "", on: {}, addEventListener(t, f) { this.on[t] = f; },
+}) };
+document.getElementById("scope").value = "overall"; // 실제 select 는 첫 항목이 골라져 있다
+const reply = (body) => ({ ok: true, json: async () => body });
+globalThis.fetch = (url) => {
+  if (url === "data/results.json") {
+    return Promise.resolve(reply(JSON.parse(fs.readFileSync(path.join(web, url), "utf8"))));
+  }
+  if (url === "api/health") return Promise.resolve(reply({}));
+  return new Promise((resolve, reject) => pending.push({
+    n: new URL(url, "http://x").searchParams.get("n"),
+    resolve, reject,
+  }));
+};
+const until = async (ok) => {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+  if (!ok()) throw new Error("시간 초과: " + els.meta.textContent);
+};
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const type = (n) => { els.n.value = n; els.n.on.input(); };
+const answer = (i) => pending[i].resolve(reply({ p_flip: 0.5, n_95_exact: `요청${pending[i].n}` }));
+const out = () => document.getElementById("calc-out").innerHTML;
+require(path.join(web, "app.js"));
+(async () => {
+  await until(() => pending.length === 1);
+  %s
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_late_response_does_not_overwrite_newer_result():
+    js = APP_HARNESS % (
+        'type("2000"); await until(() => pending.length === 2);'
+        "answer(1); await settle(); const fresh = out(); answer(0); await settle();"
+        "console.log(JSON.stringify({ fresh, last: out() }));"
+    )
+    got = json.loads(_node(js))
+    assert "요청2000" in got["fresh"]
+    assert got["last"] == got["fresh"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_late_response_does_not_hide_input_error():
+    js = APP_HARNESS % (
+        'type("0"); await until(() => out().includes("err")); answer(0); await settle();'
+        "console.log(JSON.stringify(out()));"
+    )
+    assert "n은 1 이상의 정수" in json.loads(_node(js))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_question_count_is_not_truncated():
+    """3e2는 300이고 3이 아니다. 300.9는 300으로 자르지 않고 오류로 알린다."""
+    js = APP_HARNESS % (
+        'type("3e2"); await until(() => pending.length === 2); const sent = pending[1].n;'
+        'type("300.9"); await until(() => out().includes("err") || pending.length > 2);'
+        "console.log(JSON.stringify({ sent, out: out() }));"
+    )
+    got = json.loads(_node(js))
+    assert got["sent"] == "300"
+    assert "정수" in got["out"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_shows_server_failure():
+    js = APP_HARNESS % (
+        'pending[0].reject(new Error("끊김")); await until(() => out() !== "");'
+        "console.log(JSON.stringify(out()));"
+    )
+    got = json.loads(_node(js))
+    assert "서버 /api/flip" in got and "오류" in got

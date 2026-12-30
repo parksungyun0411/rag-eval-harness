@@ -56,6 +56,15 @@ def test_golden_load_and_judged(golden, tmp_path):
     assert again.qrels == golden.qrels and again.queries == golden.queries
 
 
+@pytest.mark.parametrize("bad", ["true", "1.9", '"2"'])
+def test_golden_grade_must_be_integer(golden, tmp_path, bad):
+    golden.save(tmp_path)
+    with open(tmp_path / "qrels.jsonl", "a", encoding="utf-8") as f:
+        f.write(f'{{"qid": "q1", "docid": "dx", "grade": {bad}}}\n')
+    with pytest.raises(ValueError, match="grade"):
+        GoldenSet.load(tmp_path)
+
+
 def test_run_matrix_writes_rows(golden, tmp_path):
     good = FixedRetriever({"alpha beta": ["d1", "d2"], "gamma": ["d3"], "delta epsilon": ["d4"]})
     bad = FixedRetriever({"alpha beta": ["x", "d2"], "gamma": ["x"], "delta epsilon": ["x"]})
@@ -201,6 +210,25 @@ def test_parse_judgment():
     assert ok == {"groundedness": 4, "correctness": 2, "helpfulness": 5, "rationale": "r"}
     assert parse_judgment("no json") is None
     assert parse_judgment('{"groundedness": 9, "correctness": 2, "helpfulness": 5}') is None
+
+
+@pytest.mark.parametrize("bad", ["true", "4.9", "4.0", '"4"', "null", "0", "6"])
+def test_judgment_scores_must_be_integers(bad):
+    """1~5 정수가 아닌 점수는 내림하거나 바꿔 읽지 않고 채점 실패로 남긴다."""
+    raw = f'{{"groundedness": 5, "correctness": {bad}, "helpfulness": 3}}'
+    assert parse_judgment(raw) is None
+    answer = {"qid": "q0", "question": "q", "answer": "a", "reference": "r", "contexts": ["c"]}
+    rows = judge_answers([answer], FakeLLM([raw]), n=None, log=lambda _: None)
+    assert rows[0]["parse_error"] == raw and "correctness" not in rows[0]
+
+
+@pytest.mark.parametrize("extra", [{}, {"contexts": "문맥 하나"}])
+def test_judge_rejects_answers_without_context_list(extra):
+    """문맥이 빠지거나 문자열이면 근거 항목이 엉뚱하게 채점된다. 호출하기 전에 멈춘다."""
+    llm = FakeLLM([])
+    answer = {"qid": "q0", "question": "q", "answer": "a", "reference": "r", **extra}
+    with pytest.raises(ValueError, match="contexts.*q0"):
+        judge_answers([answer], llm, n=None, log=lambda _: None)
 
 
 def test_judge_and_aggregate():

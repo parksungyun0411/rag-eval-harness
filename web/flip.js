@@ -93,7 +93,7 @@
   const N95_EXACT_MAX = 5000;
 
   function flipProbability(n, gap, discordance, accuracy) {
-    if (!(n >= 1)) throw new Error("n은 1 이상이어야 합니다");
+    if (!(Number.isInteger(n) && n >= 1)) throw new Error("n은 1 이상의 정수여야 합니다");
     if (!(gap > 0 && gap <= 1)) throw new Error("gap은 (0, 1] 범위여야 합니다");
     let assumed = false;
     if (discordance === null || discordance === undefined || Number.isNaN(discordance)) {

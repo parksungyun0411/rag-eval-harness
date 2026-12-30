@@ -8,6 +8,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let DATA = null;
   let API = false;
+  let runId = 0; // 마지막 계산의 번호. 늦게 온 서버 응답이 새 결과를 덮지 않게 한다
 
   function renderMeta(m) {
     $("meta").textContent =
@@ -110,6 +111,7 @@
     $("gap").value = (100 * gap).toFixed(2);
     $("disc").value = (100 * (pos + neg) / q).toFixed(2);
     $("acc").value = "";
+    runId++;
     if (gap === 0) $("calc-out").innerHTML = `<p class="err">두 시스템의 정답 수가 같습니다(${ca}/${q}). 역전 확률이 정의되지 않습니다.</p>`;
     else compute();
   }
@@ -119,7 +121,8 @@
   }
 
   async function compute() {
-    const n = parseInt($("n").value, 10);
+    const id = ++runId;
+    const n = Number($("n").value);
     const gap = parseFloat($("gap").value) / 100;
     const discRaw = $("disc").value.trim();
     const accRaw = $("acc").value.trim();
@@ -155,7 +158,10 @@
           ? stat("서버 /api/flip", pct(j.p_flip),
             `n95(검정력 약 50%, 정확해) ${j.n_95_exact === null ? "&gt;20,000" : j.n_95_exact}`)
           : stat("서버 /api/flip", "오류", esc(j.detail || res.status));
-      } catch (e) { /* 정적 배포: 서버 없음 */ }
+      } catch (e) {
+        html += stat("서버 /api/flip", "오류", "응답을 받지 못했습니다");
+      }
+      if (id !== runId) return;
     }
     $("calc-out").innerHTML = html;
   }

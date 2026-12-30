@@ -2,7 +2,8 @@
 
 입력 형식(answers.jsonl): ``{"qid", "question", "answer", "reference", "contexts": [str]}``
 항목별 1~5점이며, 4점 이상을 "통과"로 보고 통과율에 Wilson 구간을 붙인다.
-판정 출력이 JSON으로 파싱되지 않으면 그 건은 ``parse_error`` 로 남기고 집계에서 뺀다.
+판정 출력이 JSON으로 파싱되지 않거나 점수가 1~5 정수가 아니면(4.9, true, "4" 등) 그 건은
+``parse_error`` 로 남기고 집계에서 뺀다.
 """
 
 from __future__ import annotations
@@ -55,9 +56,9 @@ def parse_judgment(output: str) -> dict[str, Any] | None:
     scores = {}
     for c in CRITERIA:
         v = data.get(c)
-        if not isinstance(v, int | float) or not 1 <= v <= 5:
+        if type(v) is not int or not 1 <= v <= 5:  # isinstance 는 True 도 정수로 본다
             return None
-        scores[c] = int(v)
+        scores[c] = v
     scores["rationale"] = str(data.get("rationale", ""))
     return scores
 
@@ -73,9 +74,12 @@ def judge_answers(
     sample = list(answers)
     if n is not None and n < len(sample):
         sample = random.Random(seed).sample(sample, n)
+    bad = [a["qid"] for a in sample if not isinstance(a.get("contexts"), list)]
+    if bad:
+        raise ValueError(f"contexts 는 문자열 목록이어야 합니다: {bad[:5]}")
     out = []
     for i, a in enumerate(sample, start=1):
-        contexts = "\n---\n".join(a.get("contexts", []))[:max_context_chars]
+        contexts = "\n---\n".join(a["contexts"])[:max_context_chars]
         raw = provider.complete(
             JUDGE_SYSTEM,
             JUDGE_TEMPLATE.format(
