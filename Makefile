@@ -74,4 +74,6 @@ golden-compare:  ## 커밋된 results/golden_per_query.jsonl 에서 비교 3종�
 	uv run rag-eval compare --per-query results/golden_per_query.jsonl --a real --b synthetic-paired \
 		--out results/golden_paired.json
 
-golden-report: report
+golden-report: report  ## 보조 실험 보고서 전부. report 에 OpenSearch 확인(reports/lexical_backend/)을 더한다
+	uv run rag-eval report --per-query results/lexical_backend_per_query.jsonl --baseline kiwi_bm25 \
+		--out reports/lexical_backend

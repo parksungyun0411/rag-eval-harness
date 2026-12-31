@@ -39,4 +39,4 @@
 | `golden_compare_real_synthetic-paired.md` | 실제 질의 대 같은 답변·같은 라벨의 합성 질의 | `results/golden_paired.json` |
 | `golden_scatter_*_ndcg_at_10.png` | 위 세 비교의 설정별 nDCG@10 산점도 | 같음 |
 | `judge.md` | 답변 50건의 판정 모델별 평균·통과율·Wilson 구간과 두 모델의 일치율 | `results/judgments.jsonl` |
-| `lexical_backend/retrieval.md`, `.png` | Kiwi+BM25 대 OpenSearch+nori | `results/lexical_backend_per_query.jsonl` |
+| `lexical_backend/retrieval.md`, `lexical_backend/recall_at_k_real.png` | Kiwi+BM25 대 OpenSearch+nori | `results/lexical_backend_per_query.jsonl` |

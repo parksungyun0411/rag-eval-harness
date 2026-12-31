@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 SH = r"""
-set -u
+set -uo pipefail   # curl 이 실패하면 tar·tee 로 넘긴 줄도 실패로 본다
 W=/kaggle/working; mkdir -p $W/logs $W/out
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a $W/logs/steps.log; }
 V=2.17.1

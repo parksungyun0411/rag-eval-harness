@@ -71,10 +71,10 @@ for m in ("ndcg@10", "mrr", "recall@10"):
 
 ## 다시 돌리기
 
-비교표는 커밋된 질의별 지표에서 모델 없이 다시 만들 수 있습니다.
+비교표와 `reports/`의 보조 실험 보고서는 커밋된 원자료에서 모델 없이 다시 만들 수 있습니다.
 
 ```bash
 make golden-compare golden-report
 ```
 
-측정부터 다시 하려면 minwon-rag에서 `make collect split`으로 만든 `corpus.jsonl`과 실제 질의 골든셋(`real_queries.jsonl`, `real_qrels.jsonl`)을 비공개 Kaggle 데이터셋으로 올리고 두 스크립트를 커널로 실행합니다. 커널 출력을 받은 뒤 질의별 지표(`eval_real`, `eval_synth`의 `per_query.jsonl`)를 `results/golden_per_query.jsonl`로 합치고 `scripts/golden_without_source.py`를 돌립니다.
+측정부터 다시 하려면 minwon-rag에서 `make collect split`으로 만든 `corpus.jsonl`과 실제 질의 골든셋(`real_queries.jsonl`, `real_qrels.jsonl`)을 비공개 Kaggle 데이터셋으로 올리고 두 스크립트를 커널로 실행합니다. 커널 출력을 받은 뒤 질의별 지표(`eval_real`, `eval_synth`의 `per_query.jsonl`)를 `results/golden_per_query.jsonl`로 합치고 `scripts/golden_without_source.py`를 돌립니다. OpenSearch 커널의 `per_query.jsonl`은 `results/lexical_backend_per_query.jsonl`로 둡니다.
