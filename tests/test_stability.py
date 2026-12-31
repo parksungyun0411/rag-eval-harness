@@ -77,8 +77,32 @@ def test_deterministic_with_seed():
 def test_input_validation():
     with pytest.raises(ValueError):
         ranking_stability(TWO, ["b", "a"], ns=[1])
-    with pytest.raises(ValueError):
-        ranking_stability(TWO[:1], ["a"], ns=[1])
+    for m, names in ((TWO[:1], ["a"]), (TWO, ["a", "b", "c"])):
+        with pytest.raises(ValueError, match="행렬 행 수"):
+            ranking_stability(m, names, ns=[1])
+    for n, replace in ((0, True), (0, False), (4, False)):
+        with pytest.raises(ValueError, match=f"n={n}"):
+            ranking_stability(TWO, ["a", "b"], ns=[n], replace=replace)
+    # 복원추출이면 가진 질의보다 많이 뽑을 수 있다
+    assert ranking_stability(TWO, ["a", "b"], ns=[4], n_boot=5)["results"][0]["n"] == 4
+
+
+def test_interval_width_follows_level():
+    m = np.random.default_rng(1).random((5, 40)).round(2)
+    names = list("abcde")
+    wide = ranking_stability(m, names, ns=[10], n_boot=400)
+    assert wide == ranking_stability(m, names, ns=[10], n_boot=400, seed=0, interval=0.95)
+    narrow = ranking_stability(m, names, ns=[10], n_boot=400, interval=0.5)
+    rng, share = np.random.default_rng(0), []
+    iu, ju = np.triu_indices(5, k=1)
+    full = np.sign(m.mean(axis=1)[iu] - m.mean(axis=1)[ju])
+    for idx in rng.integers(0, 40, size=(400, 10)):
+        x = m[:, idx].mean(axis=1).round(9)
+        share.append((np.sign(x[iu] - x[ju]) == full).mean())
+    for res, q in ((wide, (0.025, 0.975)), (narrow, (0.25, 0.75))):
+        got = res["results"][0]
+        assert got["pairwise"] == pytest.approx(np.mean(share))
+        assert got["pairwise_interval"] == pytest.approx(list(np.quantile(share, q)))
 
 
 def test_min_n_for():
@@ -90,6 +114,8 @@ def test_min_n_for():
         ]
     }
     assert min_n_for(res, 0.9) == 50
+    assert min_n_for(res, 0.91) == 50 and min_n_for(res) == 50  # 하한이 기준과 같으면 된다
+    assert min_n_for({"results": [{"n": 10, "exact_ci": [0.9, 1.0]}]}) == 10
     assert min_n_for(res, 0.95) is None
 
 
@@ -105,10 +131,27 @@ def test_score_matrix_and_rows():
     assert m.tolist() == TWO.tolist()
     res = stability_from_rows(rows, "real", "m", ns=[1], n_boot=10)
     assert res["metric"] == "m" and res["n_queries"] == 3
-    with pytest.raises(ValueError):
+    ns = [r["n"] for r in stability_from_rows(rows, "real", "m", n_boot=10)["results"]]
+    assert ns == [3]  # 주지 않으면 전체 질의 수까지의 격자
+    with pytest.raises(ValueError, match="2개 이상"):
+        score_matrix(rows, "other", "m")
+    rows.append({"golden": "other", "config": "b", "qid": "q2", "m": 1})
+    with pytest.raises(ValueError, match="공통인 질의"):
         score_matrix(rows, "other", "m")
 
 
 def test_default_ns():
     assert default_ns(150) == [10, 20, 30, 50, 75, 100, 150]
     assert default_ns(8) == [8]
+    grid = [10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750, 1000]
+    assert default_ns(2000) == [*grid, 2000]
+
+
+def test_rounding_error_does_not_break_ties():
+    """a 와 b 는 같은 값이 순서만 다르다. 150건을 모두 뽑으면 어떤 순서로 더해도 동점이다."""
+    a = np.random.default_rng(0).random(150).round(3)
+    r = ranking_stability(
+        np.array([a, a[::-1], a / 2]), ["a", "b", "c"], ns=[150], n_boot=200, replace=False
+    )
+    assert r["full_order"] == ["a", "b", "c"]
+    assert (r["results"][0]["exact"], r["results"][0]["pairwise"]) == (1.0, 1.0)

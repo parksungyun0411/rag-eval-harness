@@ -6,6 +6,7 @@
 #   answers / judge: 실제 질의 50건의 답변 초안을 만들고 다른 계열 모델 2종이 채점
 # 입력은 minwon-rag 의 make split 결과(코퍼스·실제 질의 골든셋)를 담은 비공개 데이터셋이다.
 import subprocess
+import sys
 
 SH = r"""
 set -u
@@ -138,10 +139,13 @@ stop
 judge() {  # judge <이름> <serve 인자...>
   local name=$1; shift
   serve "$@" && step "judge_$name" $B/rag-eval judge --answers $W/out/answers.jsonl --out "$W/out/judgments_$name.jsonl" --n 50
+  local rc=$?
   stop
+  return $rc
 }
-judge kanana-8b kakaocorp/kanana-1.5-8b-instruct-2505 c963a5f4f6496c749f94064a20b33028b0db9f19 2
-judge qwen3-4b Qwen/Qwen3-4B 1cfa9a7208912126459214e8b04321603b3df60c 1 --default-chat-template-kwargs '{"enable_thinking": false}'
+judge kanana-8b kakaocorp/kanana-1.5-8b-instruct-2505 c963a5f4f6496c749f94064a20b33028b0db9f19 2; R0=$?
+judge qwen3-4b Qwen/Qwen3-4B 1cfa9a7208912126459214e8b04321603b3df60c 1 --default-chat-template-kwargs '{"enable_thinking": false}'; R1=$?
+[ $R0 -eq 0 ] && [ $R1 -eq 0 ] || exit 1
 log "ALL_DONE"
 """
 SH = SH.replace("__MINWON_SHA__", "b2d8a23100a57632f78257b3c569b341fc50a24c")
@@ -149,3 +153,4 @@ SH = SH.replace("__MINWON_SHA__", "b2d8a23100a57632f78257b3c569b341fc50a24c")
 r = subprocess.run(["timeout", "-k", "60", "18000s", "bash", "-c", SH])
 print("rc", r.returncode)
 print(open("/kaggle/working/logs/steps.log").read())
+sys.exit(r.returncode)

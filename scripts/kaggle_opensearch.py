@@ -3,6 +3,7 @@
 #   lexical_backend 두 가지(kiwi_bm25, opensearch)를 build_indexes → RetrievalStack → run_matrix 로 잰다.
 # 개발 환경에 Docker 가 없어 Kaggle 에서 돌린다. 입력은 scripts/kaggle_golden.py 와 같은 비공개 데이터셋이다.
 import subprocess
+import sys
 
 SH = r"""
 set -u
@@ -61,12 +62,15 @@ for s in summarize(rows):
     print(s["config"], {k: round(v, 4) for k, v in s.items() if isinstance(v, float)})
 PY
 .venv/bin/python /tmp/lexical.py "$(dirname "$C")" $W/out 2>&1 | tee $W/logs/lexical.log
-log "LEXICAL rc=${PIPESTATUS[0]}"
+RC=${PIPESTATUS[0]}
+log "LEXICAL rc=$RC"
 curl -s "localhost:9200/_cat/indices?v" | tee $W/logs/indices.txt
 pkill -u osuser java
+[ $RC -eq 0 ] || exit 1
 log "ALL_DONE"
 """
 SH = SH.replace("__SHA__", "fbd08dc75cc91f66ae94f299b85b4604bda997d3")
 r = subprocess.run(["timeout", "-k", "60", "3600s", "bash", "-c", SH])
 print("rc", r.returncode)
 print(open("/kaggle/working/logs/steps.log").read())
+sys.exit(r.returncode)

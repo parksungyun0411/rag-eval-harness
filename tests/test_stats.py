@@ -17,8 +17,13 @@ def test_wilson_edges():
     assert lo == 0.0 and 0 < hi < 0.2
     lo, hi = wilson_interval(20, 20)
     assert hi == 1.0 and 0.8 < lo < 1.0
-    with pytest.raises(ValueError):
-        wilson_interval(3, 0)
+    assert wilson_interval(1, 1) == pytest.approx((0.20654, 1.0), abs=1e-5)
+    for k, n in ((0, 0), (0, -1)):
+        with pytest.raises(ValueError, match="n은 1 이상"):
+            wilson_interval(k, n)
+    for k in (-1, 21):
+        with pytest.raises(ValueError, match="successes"):
+            wilson_interval(k, 20)
 
 
 def test_mcnemar_exact():
@@ -42,7 +47,20 @@ def test_mcnemar_chi2():
 
 def test_mcnemar_no_discordance():
     res = mcnemar_test([1, 0, 1], [1, 0, 1])
-    assert res.p_value == 1.0 and res.method == "none"
+    assert res.p_value == 1.0 and res.method == "none" and res.statistic == 0.0
+
+
+def test_mcnemar_boundaries():
+    # 불일치 24건까지 정확 이항, 25건부터 카이제곱. 0.5는 성공이다
+    exact = mcnemar_test([0.5] * 14 + [0.4] * 10, [0.4] * 14 + [0.5] * 10)
+    assert (exact.b, exact.c, exact.method, exact.statistic) == (14, 10, "exact", 10.0)
+    chi2 = mcnemar_test([1] * 15 + [0] * 10, [0] * 15 + [1] * 10)
+    assert chi2.method == "chi2-cc" and chi2.statistic == pytest.approx(16 / 25)
+    assert mcnemar_test([1, 0], [0, 1]).p_value == 1.0  # 1 대 1
+    both = mcnemar_test([1, 0.5, 0.5], [0.5, 1, 0.5])  # 둘 다 성공
+    assert (both.b, both.c, both.method) == (0, 0, "none")
+    with pytest.raises(ValueError, match="질의 수가 다릅니다"):
+        mcnemar_test([1, 0], [1])
 
 
 def test_rank_correlations():
@@ -54,3 +72,11 @@ def test_rank_correlations():
     assert rho == pytest.approx(0.8)
     tau, _ = kendall_tau([1, 2, 3], [3, 2, 1])
     assert tau == pytest.approx(-1.0)
+
+
+@pytest.mark.parametrize("corr", [kendall_tau, spearman_rho])
+def test_rank_correlation_input_validation(corr):
+    assert corr([1, 2], [3, 5])[0] == pytest.approx(1.0)
+    for x, y in (([1, 2, 3], [1, 2]), ([1], [1]), ([], [])):
+        with pytest.raises(ValueError, match="길이가 같고"):
+            corr(x, y)

@@ -115,6 +115,8 @@ flip_probability(n=300, gap=0.01, discordance=0.05)
 | law | Alli (claude3.5-sonnet) | 0.767 | 0.39 | OpenAI Assistant (gpt-4-turbo) | 0.28 | 0.831 |
 | commerce | Upstage (gpt-4-turbo) | 0.817 | 0.53 | Alli (claude3.5-sonnet) | 0.24 | 0.679 |
 
+이 표의 1위 확률은 공동 1위를 나눠 센 값입니다(두 시스템이 공동 1위면 0.5씩). 60문항에서는 공동 1위가 자주 나와, 위 표들처럼 단독 1위만 유지로 세면 finance 0.48, public 0.85, medical 0.72, law 0.28, commerce 0.43으로 낮아집니다(`reports/rank_stability/curve_domain.csv`, n = 60의 `top1_held`).
+
 전체 300문항에 그 도메인 60문항이 포함되어 있으므로, 표의 tau는 도메인을 뺀 나머지 순위와의 상관이 아니라 부분과 전체의 상관입니다.
 
 도메인 1위는 다섯 도메인 중 세 곳(금융·공공·법률)에서 전체 1위와 같고, 의료와 커머스에서 다릅니다. 커머스 1위가 전체 1위와 다르다는 결과는 그 시스템의 1위 확률이 0.53이라 근거가 약하고, 법률은 1위 확률이 0.39라 도메인 1위 자체가 불안정합니다. 의료(0.78)는 상대적으로 안정적입니다.

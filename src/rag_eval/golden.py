@@ -107,13 +107,17 @@ def _bootstrap(
     _, qb, mb = score_matrix(rows, b, metric)
     rng = np.random.default_rng(seed)
 
+    def means(m: np.ndarray, idx: np.ndarray) -> np.ndarray:
+        # 같은 점수가 다른 순서로 더해지면 끝자리가 달라져 동점이 갈린다
+        return m[:, idx].mean(axis=2).round(12)
+
     def draw(m: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
         idx = rng.integers(0, m.shape[1], size=(n_boot, n))
-        return idx, m[:, idx].mean(axis=2)
+        return idx, means(m, idx)
 
     paired = qa == qb
     idx, boot_a = draw(ma, len(qa))
-    boot_b = mb[:, idx].mean(axis=2) if paired else draw(mb, len(qb))[1]
+    boot_b = means(mb, idx) if paired else draw(mb, len(qb))[1]
     same_source = kendall_tau_b(boot_a, draw(ma, len(qb))[1])
 
     def interval(x: np.ndarray) -> list[float]:

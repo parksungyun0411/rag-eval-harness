@@ -76,7 +76,8 @@ def ranking_stability(
     if list(configs) != sorted(configs):
         raise ValueError("configs는 이름순으로 정렬돼 있어야 합니다")
     rng = np.random.default_rng(seed)
-    full = matrix.mean(axis=1)
+    # 같은 점수가 다른 순서로 더해지면 끝자리가 달라져 동점이 갈린다. 평균은 12자리에서 맞춘다
+    full = matrix.mean(axis=1).round(12)
     full_rank = _order_keys(full[:, None])[:, 0]
     full_order = [configs[i] for i in np.argsort(full_rank)]
     iu, ju = np.triu_indices(n_cfg, k=1)
@@ -90,7 +91,7 @@ def ranking_stability(
             idx = rng.integers(0, n_q, size=(n_boot, n))
         else:
             idx = np.argsort(rng.random((n_boot, n_q)), axis=1)[:, :n]
-        means = matrix[:, idx].mean(axis=2)  # (C, B)
+        means = matrix[:, idx].mean(axis=2).round(12)  # (C, B)
         ranks = _order_keys(means)
         exact = np.all(ranks == full_rank[:, None], axis=0)
         top1 = ranks[np.argmin(full_rank)] == 0
@@ -116,7 +117,7 @@ def ranking_stability(
         "configs": list(configs),
         "n_queries": n_q,
         "full_order": full_order,
-        "full_means": {c: float(m) for c, m in zip(configs, full, strict=True)},
+        "full_means": {c: float(m) for c, m in zip(configs, matrix.mean(axis=1), strict=True)},
         "n_boot": n_boot,
         "replace": replace,
         "seed": seed,

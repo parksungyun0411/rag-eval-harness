@@ -51,7 +51,7 @@ def paired_sum_probs(n: int, p_pos: float, p_neg: float) -> tuple[float, float, 
     (P(S > 0), P(S = 0), P(S < 0)) 를 정확히 계산한다."""
     if n < 0 or p_pos < 0 or p_neg < 0 or p_pos + p_neg > 1 + 1e-12:
         raise ValueError("확률 또는 n이 유효하지 않습니다")
-    pi = p_pos + p_neg
+    pi = min(1.0, p_pos + p_neg)
     if n == 0 or pi <= 0:
         return 0.0, 1.0, 0.0
     q = min(1.0, p_pos / pi)

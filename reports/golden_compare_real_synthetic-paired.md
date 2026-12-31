@@ -1,6 +1,6 @@
 # 골든셋 비교: `real` 대 `synthetic-paired`
 
-생성: 2026-12-30 09:22 · 설정 7개 · gap = `synthetic-paired` − `real` · 질의 복원추출 10000회 · seed 0
+생성: 2026-12-31 11:49 · 설정 7개 · gap = `synthetic-paired` − `real` · 질의 복원추출 10000회 · seed 0
 
 ## 순위 상관
 
