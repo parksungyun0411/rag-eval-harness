@@ -548,3 +548,15 @@ def test_js_edited_box_replaces_picked_value():
     # 같은 칸 값이면 결과도 같다: 처음 표시값을 다시 적으면 고른 쌍의 값으로 돌아간다
     assert float(back["gap"]) == pytest.approx(raw_gap, abs=1e-12)
     assert "discordance" not in empty
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_picked_order_does_not_matter():
+    """정확도가 낮은 시스템을 먼저 골라도 차이는 양수이고 결과가 같다."""
+    js = APP_HARNESS % (
+        PICK + 'const a = "Upstage (solar)", b = "Langchain (gpt-4-turbo)";'
+        "console.log(JSON.stringify([await pick(a, b), await pick(b, a)]));"
+    )
+    upper_first, lower_first = json.loads(_node(js))
+    assert lower_first["gap"] == "2.33"
+    assert lower_first == upper_first

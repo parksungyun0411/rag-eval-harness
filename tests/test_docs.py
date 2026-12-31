@@ -1,5 +1,11 @@
-"""reports/README.md 의 표가 실제 파일, 그리고 make golden-report 가 읽는 원자료와 맞는지."""
+"""문서의 표가 실제 파일과 맞는지.
 
+reports/README.md 는 파일 이름과 make golden-report 가 읽는 원자료를,
+README.md 는 순위 안정성 표와 골든셋 비교 표의 숫자를 본다.
+"""
+
+import csv
+import json
 import os
 import re
 import subprocess
@@ -37,3 +43,40 @@ def test_golden_report_reads_every_listed_source():
     sources = re.findall(r"`(results/[^`]+)`", " ".join(last for _, last in table_rows()))
     assert len(sources) == 6
     assert [s for s in sources if s not in dry.stdout] == []
+
+
+def readme_table(header):
+    """README.md 에서 header 로 시작하는 표의 본문 행을 칸 목록으로."""
+    lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(header))
+    end = lines.index("", start)
+    return [[c.strip() for c in line.strip("|").split("|")] for line in lines[start + 2 : end]]
+
+
+def test_readme_stability_table_matches_csv():
+    with open(REPORTS / "rank_stability/curve_overall.csv", encoding="utf-8") as f:
+        curve = {r["n"]: {k: float(v) for k, v in r.items()} for r in csv.DictReader(f)}
+    rows = readme_table("| 질문 수 n | Kendall tau-b")
+    assert [r[0] for r in rows] == ["30", "50", "100", "300"]
+    for n, *cells in rows:
+        c = curve[n]
+        assert cells == [
+            f"{c['tau_mean']:.3f} [{c['tau_lo']:.3f}, {c['tau_hi']:.3f}]",
+            f"{c['top1_held']:.3f} [{c['top1_lo']:.3f}, {c['top1_hi']:.3f}]",
+            f"{c['top3_held']:.3f}",
+            f"{c['order_held']:.4f}",
+        ], n
+
+
+def test_readme_golden_table_matches_results():
+    rows = readme_table("| 합성 골든셋 |")
+    names = ["golden", "golden_no_source", "golden_paired"]
+    for (_, *cells), name in zip(rows, names, strict=True):
+        r = json.loads((ROOT / f"results/{name}.json").read_text(encoding="utf-8"))
+        m = r["metrics"]["ndcg@10"]
+        gap, tau = m["mean_gap_ci"], m["kendall_tau_interval"]
+        assert cells == [
+            str(m["n_queries"][r["b"]]),
+            f"{m['mean_gap']:+.3f} [{gap[0]:.3f}, {gap[1]:.3f}]",
+            f"{m['kendall_tau']:.3f} [{tau[0]:.3f}, {tau[1]:.3f}]",
+        ], name
