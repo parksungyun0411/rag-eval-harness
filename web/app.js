@@ -96,6 +96,20 @@
       " 유지는 엄격한 우위만 세며 동점은 유지로 보지 않습니다.";
   }
 
+  // 고른 두 시스템의 값. 칸에는 반올림해 적고, 칸이 그대로면 계산에는 원래 값을 쓴다
+  const picked = {};
+  function pick(id, raw) {
+    picked[id] = { raw, shown: (100 * raw).toFixed(2) };
+    $(id).value = picked[id].shown;
+  }
+
+  // 퍼센트 칸의 값을 비율로 읽는다. 빈 칸은 null
+  function share(id) {
+    const v = $(id).value.trim();
+    if (v === "") return null;
+    return picked[id] && picked[id].shown === v ? picked[id].raw : parseFloat(v) / 100;
+  }
+
   function fillPair() {
     const a = $("sysA").value, b = $("sysB").value;
     if (!a || !b || a === b) return;
@@ -108,8 +122,8 @@
     }
     const q = ba.length;
     const gap = Math.abs(ca - cb) / q;
-    $("gap").value = (100 * gap).toFixed(2);
-    $("disc").value = (100 * (pos + neg) / q).toFixed(2);
+    pick("gap", gap);
+    pick("disc", (pos + neg) / q);
     $("acc").value = "";
     runId++;
     if (gap === 0) $("calc-out").innerHTML = `<p class="err">두 시스템의 정답 수가 같습니다(${ca}/${q}). 역전 확률이 정의되지 않습니다.</p>`;
@@ -123,11 +137,7 @@
   async function compute() {
     const id = ++runId;
     const n = Number($("n").value);
-    const gap = parseFloat($("gap").value) / 100;
-    const discRaw = $("disc").value.trim();
-    const accRaw = $("acc").value.trim();
-    const disc = discRaw === "" ? null : parseFloat(discRaw) / 100;
-    const acc = accRaw === "" ? null : parseFloat(accRaw) / 100;
+    const gap = share("gap"), disc = share("disc"), acc = share("acc");
     let r;
     try {
       r = Flip.flipProbability(n, gap, disc, acc);

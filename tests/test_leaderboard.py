@@ -1,8 +1,13 @@
-"""데이터셋 로더 · 실험 실행 · 데모 API · JS 계산기 일치. 데이터는 모두 합성 픽스처다."""
+"""데이터셋 로더 · 실험 실행 · 데모 API · JS 계산기 일치.
+
+데이터는 합성 픽스처다. app.js 를 돌리는 시험만 커밋된 web/data/results.json 을 읽는다.
+"""
 
 import csv
 import hashlib
 import json
+import math
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -398,6 +403,7 @@ globalThis.fetch = (url) => {
   if (url === "api/health") return Promise.resolve(reply({}));
   return new Promise((resolve, reject) => pending.push({
     n: new URL(url, "http://x").searchParams.get("n"),
+    query: Object.fromEntries(new URL(url, "http://x").searchParams),
     resolve, reject,
   }));
 };
@@ -459,3 +465,86 @@ def test_js_shows_server_failure():
     )
     got = json.loads(_node(js))
     assert "서버 /api/flip" in got and "오류" in got
+
+
+# 두 시스템을 골라 계산이 끝난 화면과 서버에 보낸 값을 돌려준다
+PICK = """
+const pick = async (a, b) => {
+  const k = pending.length;
+  els.sysA.value = a; els.sysB.value = b; els.sysB.on.change();
+  await until(() => pending.length > k);
+  return shown(k);
+};
+const edit = async (id, v) => {
+  const k = pending.length;
+  els[id].value = v; els[id].on.input();
+  await until(() => pending.length > k);
+  return shown(k);
+};
+const shown = async (k) => {
+  answer(k); await settle();
+  return { sent: pending[k].query, gap: els.gap.value, disc: els.disc.value, out: out() };
+};
+"""
+
+
+def _stat(html: str, label: str) -> str:
+    """결과 칸 하나의 값과 설명."""
+    found = re.search(f'<div class="k">{label}</div><div class="v">(.*?)</div></div>', html)
+    return found[1].replace('</div><div class="s">', " | ")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_picked_pair_matches_leaderboard():
+    """두 시스템을 고르면 반올림한 표시값이 아니라 원래 값으로 계산해 리더보드와 같다."""
+    pairs = json.loads((ROOT / "web/data/results.json").read_text(encoding="utf-8"))["pairs"]
+    js = APP_HARNESS % (
+        PICK + "const got = []; const pairs = JSON.parse(process.argv[2]);"
+        "for (const p of pairs) got.push(await pick(p.upper, p.lower));"
+        "const board = els.leaderboard.innerHTML.match(/[^>]+(?=문항<)/g);"
+        "console.log(JSON.stringify({ got, board }));"
+    )
+    res = json.loads(_node(js, json.dumps(pairs)))
+    assert len(res["got"]) == len(res["board"]) == len(pairs) == 22
+    exact = 0
+    for p, got, board in zip(pairs, res["got"], res["board"], strict=True):
+        name = f"{p['upper']} / {p['lower']}"
+        assert (got["gap"], got["disc"]) == (
+            f"{100 * p['gap']:.2f}",
+            f"{100 * p['discordance']:.2f}",
+        ), name
+        gap, disc = float(got["sent"]["gap"]), float(got["sent"]["discordance"])
+        assert (gap, disc) == pytest.approx((p["gap"], p["discordance"]), abs=1e-12), name
+        # 서버가 돌려줄 정확해. 화면이 정확해를 건너뛰는 쌍도 리더보드와 같아야 한다
+        assert flip_probability(300, gap, discordance=disc)["n_95_exact"] == p["n_exact"], name
+        n50 = _stat(got["out"], "95%로 가르는 n · 검정력 약 50%")
+        normal = f"{math.ceil(p['n_normal']):,}"
+        if p["n_normal"] > 5000:
+            assert n50.startswith(f"{normal} | 근사값"), name
+        else:
+            exact += 1
+            assert n50 == f"{board} | 정확해 · 정규 근사 {normal}", name
+            assert board == f"{p['n_exact']:,}", name
+        n80 = _stat(got["out"], "95%로 가르는 n · 검정력 80%")
+        assert n80.startswith(f"{math.ceil(p['n_power80_normal']):,} | "), name
+    assert exact == 13
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node 없음")
+def test_js_edited_box_replaces_picked_value():
+    """칸을 고치면 적은 값으로, 고치지 않은 칸은 고른 쌍의 원래 값으로 계산한다."""
+    js = APP_HARNESS % (
+        PICK + 'const got = [await pick("Upstage (solar)", "Langchain (gpt-4-turbo)")];'
+        'for (const [id, v] of [["n", "50"], ["gap", "3"], ["disc", "20.5"], ["gap", "2.33"],'
+        '["disc", ""]]) got.push(await edit(id, v));'
+        "console.log(JSON.stringify(got.map((g) => g.sent)));"
+    )
+    picked, n, gap, disc, back, empty = json.loads(_node(js))
+    raw_gap, raw_disc = 7 / 300, float(picked["discordance"])
+    assert float(picked["gap"]) == pytest.approx(raw_gap, abs=1e-12)
+    assert n == {**picked, "n": "50"}
+    assert (float(gap["gap"]), float(gap["discordance"])) == (0.03, raw_disc)
+    assert (float(disc["gap"]), float(disc["discordance"])) == (0.03, 0.205)
+    # 같은 칸 값이면 결과도 같다: 처음 표시값을 다시 적으면 고른 쌍의 값으로 돌아간다
+    assert float(back["gap"]) == pytest.approx(raw_gap, abs=1e-12)
+    assert "discordance" not in empty
